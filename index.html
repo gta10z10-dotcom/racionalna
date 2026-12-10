@@ -1,17 +1,2033 @@
-// Import the functions you need from the SDKs you need
-import { initializeApp } from "firebase/app";
-// TODO: Add SDKs for Firebase products that you want to use
-// https://firebase.google.com/docs/web/setup#available-libraries
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Тепла Кімната — Піксельна гра для двох</title>
 
-// Your web app's Firebase configuration
-const firebaseConfig = {
-  apiKey: "AIzaSyBKkpKcWkbhA8vjNeV8eMdSKYEdBkBtAco",
-  authDomain: "racionalna-d4a3b.firebaseapp.com",
-  projectId: "racionalna-d4a3b",
-  storageBucket: "racionalna-d4a3b.firebasestorage.app",
-  messagingSenderId: "629629564626",
-  appId: "1:629629564626:web:f5398d116d30f67ab99f0b"
-};
+  <!-- Telegram Mini App SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Pixelify Sans (Cyrillic friendly) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
+  <style>
+    :root {
+      --bg-outer: #110e19;
+      --bg-app: #1b1628;
+      --panel-bg: #27203b;
+      --panel-light: #342b4f;
+      --border-dark: #0e0b16;
+      --border-light: #4e4173;
+      --rose: #ff85b3;
+      --amber: #ffd166;
+      --mint: #72efdd;
+      --cream: #fff6e9;
+      --text-muted: #b5a9cf;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: var(--bg-outer);
+      color: var(--cream);
+      font-family: 'Pixelify Sans', sans-serif;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+
+    /* Crisp stepped pixel borders */
+    .pixel-box {
+      background-color: var(--panel-bg);
+      border: 2px solid var(--border-dark);
+      box-shadow:
+        inset 2px 2px 0px var(--border-light),
+        inset -2px -2px 0px #181326,
+        0 4px 0px var(--border-dark);
+      border-radius: 6px;
+    }
+
+    .pixel-box-sm {
+      background-color: var(--panel-light);
+      border: 2px solid var(--border-dark);
+      box-shadow:
+        inset 2px 2px 0px #524578,
+        inset -2px -2px 0px #211b33;
+      border-radius: 6px;
+    }
+
+    /* Pixel-art interactive button */
+    .pixel-btn {
+      position: relative;
+      border: 2px solid var(--border-dark);
+      box-shadow:
+        inset 2px 2px 0px rgba(255, 255, 255, 0.25),
+        inset -2px -2px 0px rgba(0, 0, 0, 0.35),
+        0 3px 0px var(--border-dark);
+      border-radius: 6px;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s ease;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .pixel-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow:
+        inset 2px 2px 0px rgba(0, 0, 0, 0.25),
+        0 1px 0px var(--border-dark);
+    }
+
+    .pixel-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+      filter: grayscale(0.45);
+    }
+
+    .pixel-btn-rose {
+      background: linear-gradient(180deg, #ff99c2 0%, #e8619b 100%);
+      color: #1c1021;
+    }
+
+    .pixel-btn-amber {
+      background: linear-gradient(180deg, #ffe28a 0%, #f0b33a 100%);
+      color: #1c140a;
+    }
+
+    .pixel-btn-mint {
+      background: linear-gradient(180deg, #8ef5e6 0%, #4ac9bf 100%);
+      color: #0f2120;
+    }
+
+    .pixel-btn-indigo {
+      background: linear-gradient(180deg, #4b3f73 0%, #352b54 100%);
+      color: var(--cream);
+    }
+
+    /* Crisp pixel canvas */
+    canvas#roomCanvas {
+      image-rendering: -moz-crisp-edges;
+      image-rendering: -webkit-crisp-edges;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    /* In-app Notification Banner */
+    #tgToast {
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+      transform: translateY(-135%);
+      opacity: 0;
+    }
+    #tgToast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    @keyframes flamePulse {
+      0%, 100% { transform: scale(1); filter: drop-shadow(0 0 3px rgba(255, 166, 0, 0.7)); }
+      50% { transform: scale(1.14); filter: drop-shadow(0 0 7px rgba(255, 95, 50, 0.95)); }
+    }
+    .flame-active {
+      animation: flamePulse 1.5s infinite ease-in-out;
+    }
+
+    /* Subtle scrollbar */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: #1b1628; }
+    ::-webkit-scrollbar-thumb { background: #3e345c; border-radius: 3px; }
+  </style>
+</head>
+<body class="min-h-screen flex justify-center bg-[#110e19]">
+
+  <!-- Mobile-first Telegram Mini App Container -->
+  <div class="w-full max-w-[430px] min-h-screen bg-[#1b1628] flex flex-col relative shadow-2xl border-x border-[#2d2545]">
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="fixed inset-0 z-50 bg-[#110e19]/95 flex flex-col items-center justify-center p-6 text-center">
+      <div class="pixel-box p-6 max-w-[300px] w-full space-y-3">
+        <div class="text-3xl animate-bounce">🏠</div>
+        <div class="text-base font-bold text-[#ffd166]">Заходимо в кімнату...</div>
+        <div id="loadingSubtext" class="text-xs text-[#b5a9cf]">Підключаємо синхронізацію між телефонами</div>
+      </div>
+    </div>
+
+    <!-- Role Selection Modal (shown once per Telegram account or in browser preview) -->
+    <div id="roleModal" class="hidden fixed inset-0 z-40 bg-[#110e19]/90 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="pixel-box p-4 w-full max-w-[360px] space-y-3.5">
+        <div class="text-center space-y-1">
+          <div class="text-2xl">✨🏠✨</div>
+          <h2 class="text-lg font-bold text-[#ffd166]">Хто зайшов у кімнату?</h2>
+          <p class="text-xs text-[#b5a9cf]">Обери свого персонажа — Telegram запам’ятає тебе автоматично.</p>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="text-xs text-[#b5a9cf] block">Твоє ім’я в грі:</label>
+          <input id="roleNameInput" type="text" maxlength="16" placeholder="Наприклад, Ярік"
+            class="w-full bg-[#161221] border-2 border-[#0e0b16] rounded px-3 py-2 text-sm text-white focus:outline-none focus:border-[#ff85b3]" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <button onclick="selectRole('p1')" class="pixel-btn pixel-btn-mint p-3 flex flex-col items-center gap-1 text-center">
+            <span class="text-2xl">👦</span>
+            <span class="font-bold text-sm" id="roleBtnP1">Хлопець</span>
+            <span id="roleStatusP1" class="text-[10px] opacity-80">Вільний слот</span>
+          </button>
+
+          <button onclick="selectRole('p2')" class="pixel-btn pixel-btn-rose p-3 flex flex-col items-center gap-1 text-center">
+            <span class="text-2xl">👧</span>
+            <span class="font-bold text-sm" id="roleBtnP2">Дівчина</span>
+            <span id="roleStatusP2" class="text-[10px] opacity-80">Вільний слот</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Custom Confirm Modal (No browser alert/confirm) -->
+    <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-[#110e19]/85 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="pixel-box p-4 w-full max-w-[330px] space-y-3 text-center">
+        <div class="text-2xl">⚠️</div>
+        <h3 id="confirmTitle" class="text-base font-bold text-[#ffd166]">Підтвердити?</h3>
+        <p id="confirmBody" class="text-xs text-[#b5a9cf] leading-relaxed"></p>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button onclick="closeConfirmModal()" class="pixel-btn pixel-btn-indigo py-2 text-xs font-bold">Скасувати</button>
+          <button id="confirmOkBtn" class="pixel-btn pixel-btn-rose py-2 text-xs font-bold">Так, точно</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- In-App Push Toast Banner -->
+    <div id="tgToast" class="fixed top-2.5 left-1/2 -translate-x-1/2 w-[92%] max-w-[404px] z-50 pointer-events-none">
+      <div class="bg-[#212b38]/95 backdrop-blur-md border-2 border-[#0e0b16] shadow-[0_4px_0_#0e0b16] rounded-lg p-2.5 flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded bg-gradient-to-br from-[#ff85b3] to-[#ffd166] flex items-center justify-center text-lg shrink-0 border-2 border-[#0e0b16]">
+          💌
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center justify-between gap-2">
+            <span id="tgToastTitle" class="text-xs font-bold text-[#72efdd] truncate">Тепла Кімната</span>
+            <span class="text-[10px] text-slate-400">щойно</span>
+          </div>
+          <p id="tgToastBody" class="text-sm text-white leading-tight mt-0.5 break-words"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top Status Bar -->
+    <div class="px-3 py-2 bg-[#141020] border-b-2 border-[#0e0b16] flex items-center justify-between gap-1.5">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="pixel-box-sm px-2.5 py-1 text-xs font-bold flex items-center gap-1.5 truncate">
+          <span id="activePlayerIcon">👦</span>
+          <span id="activePlayerName" class="text-[#ff85b3] truncate">Гравець</span>
+        </div>
+        <span id="syncStatus" class="text-[10px] text-[#72efdd] shrink-0" title="Статус синхронізації">🟢 Онлайн</span>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <!-- Shown only outside Telegram for convenient preview testing -->
+        <button id="previewSwitchBtn" onclick="openRoleModal()" class="hidden pixel-btn pixel-btn-indigo px-2 py-1 text-[11px] font-bold">
+          🔄 Змінити
+        </button>
+        <span id="midnightTimer" class="text-[10px] text-[#b5a9cf] bg-[#221c33] border border-[#3e345c] px-2 py-1 rounded" title="До оновлення енергії (Київ)">
+          ⏳ --:--
+        </span>
+        <button id="soundToggleBtn" class="pixel-btn pixel-btn-indigo w-8 h-8 flex items-center justify-center text-sm" title="8-bit звук">
+          🔊
+        </button>
+      </div>
+    </div>
+
+    <!-- Compact HUD Bar: Streak + Shield | Sparkles | Energy + Dual Checkmarks -->
+    <header class="px-3 py-2 bg-[#221c33] border-b-2 border-[#0e0b16] space-y-1.5">
+      <div class="flex items-center justify-between gap-2">
+        <!-- Shared Streak -->
+        <div class="pixel-box-sm px-2.5 py-1 flex items-center gap-2">
+          <span id="streakFlame" class="text-base leading-none">🔥</span>
+          <div class="text-xs leading-tight">
+            <span class="text-[#b5a9cf]">Серія:</span>
+            <strong id="streakCount" class="text-[#ffd166] ml-0.5">0 дн.</strong>
+          </div>
+          <span class="text-xs border-l border-[#4e4173] pl-1.5" title="Щит заморозки серії">🧊<span id="shieldCount" class="text-[#72efdd] font-bold ml-0.5">1</span></span>
+        </div>
+
+        <!-- Shared Currency -->
+        <div class="pixel-box-sm px-2.5 py-1 flex items-center gap-1.5">
+          <span class="text-sm leading-none">✨</span>
+          <span class="text-xs text-[#b5a9cf]">Іскри:</span>
+          <strong id="sparklesCount" class="text-sm text-[#ffd166]">0</strong>
+        </div>
+      </div>
+
+      <!-- Second HUD Row: Energy + Quick Break + Dual Checkmarks -->
+      <div class="flex items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-1.5">
+          <span class="text-[#ff85b3] font-bold">❤️ Енергія: <span id="energyText">5/5</span></span>
+          <button id="hudBreakBtn" onclick="takeEnergyBreak()" class="hidden pixel-btn pixel-btn-mint px-2 py-0.5 text-[11px] font-bold">
+            +1 ❤️ Перерва
+          </button>
+        </div>
+
+        <!-- Dual Daily Checkmarks -->
+        <div class="flex items-center gap-2 text-[11px] text-[#b5a9cf]" title="Чи зробили обоє дію сьогодні">
+          <span class="flex items-center gap-1">
+            <span id="checkP1" class="inline-block w-3.5 h-3.5 rounded-sm border border-[#0e0b16] text-center leading-[12px] text-[10px] font-bold"></span>
+            <span id="checkNameP1">Ярік</span>
+          </span>
+          <span class="flex items-center gap-1">
+            <span id="checkP2" class="inline-block w-3.5 h-3.5 rounded-sm border border-[#0e0b16] text-center leading-[12px] text-[10px] font-bold"></span>
+            <span id="checkNameP2">Ксюша</span>
+          </span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Live Pixel-Art Room Canvas -->
+    <section class="px-3 pt-2.5 pb-2">
+      <div class="pixel-box p-1.5 relative overflow-hidden bg-[#151121]">
+        <canvas id="roomCanvas" width="200" height="122" class="rounded-[4px]"></canvas>
+
+        <!-- Day Badge -->
+        <div class="absolute top-2.5 left-2.5 bg-[#1b1628]/85 border border-[#4e4173] px-2 py-0.5 rounded text-[11px] text-[#fff6e9] pointer-events-none">
+          📅 День <strong id="dayBadge" class="text-[#ffd166]">1</strong>
+        </div>
+
+        <!-- Crisp Mood Badges Positioned Above Characters -->
+        <div id="moodBadgeP1" class="absolute pointer-events-none bg-[#1b1628]/90 border border-[#4e4173] rounded px-1.5 py-0.5 text-[10px] font-semibold text-[#fff6e9] shadow transition-all"
+             style="left: 22%; top: 44%; transform: translateX(-50%);">
+          😌 Все добре
+        </div>
+        <div id="moodBadgeP2" class="absolute pointer-events-none bg-[#1b1628]/90 border border-[#4e4173] rounded px-1.5 py-0.5 text-[10px] font-semibold text-[#fff6e9] shadow transition-all"
+             style="left: 74%; top: 44%; transform: translateX(-50%);">
+          😌 Все добре
+        </div>
+
+        <!-- Pixel Speech Bubble for Micro-Notes -->
+        <div id="noteBubble" class="hidden absolute top-2.5 right-2.5 max-w-[185px] bg-[#fff6e9] text-[#1b1628] border-2 border-[#0e0b16] rounded-md px-2.5 py-1.5 text-xs font-semibold shadow-lg pointer-events-none">
+          <div id="noteBubbleSender" class="text-[10px] text-[#d94d88] font-bold leading-none mb-0.5"></div>
+          <div id="noteBubbleText" class="leading-snug break-words"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Scrollable Content Area -->
+    <main class="flex-1 px-3 pb-20 overflow-y-auto">
+
+      <!-- ==================== TAB 1: ДІЇ (ACTIONS & MOOD) ==================== -->
+      <div id="tab-actions" class="space-y-3">
+
+        <!-- Mood Selector -->
+        <div class="pixel-box p-3">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-[#ffd166]">Твій стан «Зараз»</h2>
+            <span class="text-[11px] text-[#b5a9cf]">Бачить <strong id="moodPartnerName" class="text-[#72efdd]">партнер</strong></span>
+          </div>
+          <div id="moodGrid" class="grid grid-cols-3 gap-1.5">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+
+        <!-- Partner Actions -->
+        <div class="pixel-box p-3 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-[#ffd166]">Дії для партнера</h2>
+            <span class="text-[11px] text-[#b5a9cf]">Спільні іскри ✨</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="performAction('kiss')" class="pixel-btn pixel-btn-rose p-2.5 flex flex-col items-center text-center gap-0.5">
+              <span class="text-xl leading-none">💋</span>
+              <span class="font-bold text-sm">Поцілунок</span>
+              <span class="text-[11px] bg-black/15 px-1.5 py-0.5 rounded font-semibold">1 ❤️ | +3 ✨</span>
+            </button>
+
+            <button onclick="performAction('hug')" class="pixel-btn pixel-btn-amber p-2.5 flex flex-col items-center text-center gap-0.5">
+              <span class="text-xl leading-none">🤗</span>
+              <span class="font-bold text-sm">Обійми</span>
+              <span class="text-[11px] bg-black/15 px-1.5 py-0.5 rounded font-semibold">1 ❤️ | +3 ✨</span>
+            </button>
+
+            <button onclick="performAction('tea')" class="pixel-btn pixel-btn-mint p-2.5 flex flex-col items-center text-center gap-0.5">
+              <span class="text-xl leading-none">☕</span>
+              <span class="font-bold text-sm">Принести чай</span>
+              <span class="text-[11px] bg-black/15 px-1.5 py-0.5 rounded font-semibold">2 ❤️ | +7 ✨</span>
+            </button>
+
+            <button onclick="toggleNoteDrawer()" class="pixel-btn pixel-btn-indigo p-2.5 flex flex-col items-center text-center gap-0.5">
+              <span class="text-xl leading-none">💌</span>
+              <span class="font-bold text-sm">Мікрозаписка</span>
+              <span class="text-[11px] bg-black/25 px-1.5 py-0.5 rounded text-[#ffd166]">1 ❤️ | +3 ✨</span>
+            </button>
+          </div>
+
+          <!-- Micro-note Drawer -->
+          <div id="noteDrawer" class="hidden pixel-box-sm p-2.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-[#ff85b3]">📝 Мікрозаписка (до 40 символів)</span>
+              <button onclick="toggleNoteDrawer()" class="text-xs text-[#b5a9cf] hover:text-white px-1">✕</button>
+            </div>
+            <div class="flex gap-1.5">
+              <input id="noteInput" type="text" maxlength="40" placeholder="Напиши щось тепле..."
+                class="flex-1 bg-[#161221] border-2 border-[#0e0b16] rounded px-2.5 py-1.5 text-sm text-white focus:outline-none focus:border-[#ff85b3]" />
+              <button onclick="submitNote()" class="pixel-btn pixel-btn-rose px-3 py-1.5 text-xs font-bold shrink-0">
+                Надіслати
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Daily Free Bonuses (0 ❤️ cost) -->
+        <div class="pixel-box p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-[#72efdd]">⚡ Щоденні бонуси та догляд</h2>
+            <span class="text-[10px] text-[#b5a9cf]">Оновлюються о 00:00</span>
+          </div>
+          <div id="freeBonusesList" class="space-y-1.5">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ==================== TAB 2: ПИТАННЯ (QUESTION OF THE DAY) ==================== -->
+      <div id="tab-question" class="hidden space-y-3">
+        <div class="pixel-box p-3.5 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-[#ff85b3]">💬 Питання дня #<span id="qDayNum">1</span></span>
+            <span class="text-xs font-bold text-[#ffd166]">Бонус: +12 ✨</span>
+          </div>
+
+          <div id="dailyQuestionText" class="pixel-box-sm p-3 text-base font-semibold text-[#fff6e9] leading-snug"></div>
+
+          <div id="questionFormArea" class="space-y-2">
+            <label class="text-xs text-[#b5a9cf] block">Твоя відповідь (<strong id="qPlayerName" class="text-[#ff85b3]">Гравець</strong>):</label>
+            <textarea id="questionInput" rows="2" maxlength="160" placeholder="Напиши свою відповідь..."
+              class="w-full bg-[#161221] border-2 border-[#0e0b16] rounded p-2.5 text-sm text-white focus:outline-none focus:border-[#ff85b3] resize-none"></textarea>
+            <button onclick="submitDailyAnswer()" class="pixel-btn pixel-btn-rose w-full py-2 text-sm font-bold">
+              ✨ Надіслати відповідь
+            </button>
+          </div>
+
+          <div id="questionAnswersArea" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <!-- ==================== TAB 3: КРАМНИЧКА (ROOM SHOP) ==================== -->
+      <div id="tab-shop" class="hidden space-y-3">
+        <div class="pixel-box p-3 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-[#ffd166]">🛍️ Крамничка</h2>
+            <span class="text-xs text-[#ffd166] font-bold">✨ <span id="shopSparkles">0</span></span>
+          </div>
+          <div id="shopItemsList" class="space-y-2">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== TAB 4: ЖУРНАЛ ТА НАЛАШТУВАННЯ ==================== -->
+      <div id="tab-log" class="hidden space-y-3">
+        <div class="pixel-box p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-[#ffd166]">📜 Журнал подій</h2>
+            <span class="text-[11px] text-[#b5a9cf]">Спільна історія</span>
+          </div>
+          <div id="activityLogList" class="space-y-1.5 text-xs">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+
+        <!-- Profile & Room Settings -->
+        <div class="pixel-box p-3 space-y-2.5">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-[#72efdd]">⚙️ Налаштування</h2>
+          <div class="flex gap-1.5">
+            <input id="renameInput" type="text" maxlength="16" placeholder="Змінити своє ім’я..."
+              class="flex-1 bg-[#161221] border-2 border-[#0e0b16] rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#72efdd]" />
+            <button onclick="saveMyName()" class="pixel-btn pixel-btn-mint px-3 py-1.5 text-xs font-bold shrink-0">
+              Зберегти
+            </button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="openRoleModal()" class="pixel-btn pixel-btn-indigo py-2 text-xs font-bold">
+              🔄 Змінити роль
+            </button>
+            <button onclick="askResetProgress()" class="pixel-btn pixel-btn-indigo py-2 text-xs font-bold text-[#ffb3c6]">
+              ↺ Скинути кімнату
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- Bottom 4-Tab Navigation Bar -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] bg-[#221c33] border-t-2 border-[#0e0b16] px-2 py-2 grid grid-cols-4 gap-1.5 z-30">
+      <button onclick="switchTab('actions')" id="nav-actions" class="pixel-btn pixel-btn-rose py-1.5 flex flex-col items-center justify-center gap-0.5">
+        <span class="text-base leading-none">❤️</span>
+        <span class="text-[11px] font-bold leading-none">Дії</span>
+      </button>
+      <button onclick="switchTab('question')" id="nav-question" class="pixel-btn pixel-btn-indigo py-1.5 flex flex-col items-center justify-center gap-0.5 relative">
+        <span class="text-base leading-none">💬</span>
+        <span class="text-[11px] font-bold leading-none">Питання</span>
+        <span id="questionDot" class="hidden absolute top-1 right-2 w-2 h-2 rounded-full bg-[#ffd166] border border-[#0e0b16]"></span>
+      </button>
+      <button onclick="switchTab('shop')" id="nav-shop" class="pixel-btn pixel-btn-indigo py-1.5 flex flex-col items-center justify-center gap-0.5">
+        <span class="text-base leading-none">🛍️</span>
+        <span class="text-[11px] font-bold leading-none">Крамничка</span>
+      </button>
+      <button onclick="switchTab('log')" id="nav-log" class="pixel-btn pixel-btn-indigo py-1.5 flex flex-col items-center justify-center gap-0.5">
+        <span class="text-base leading-none">📜</span>
+        <span class="text-[11px] font-bold leading-none">Журнал</span>
+      </button>
+    </nav>
+
+  </div>
+
+  <!-- Firebase Modular SDK & Game Engine -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. FIREBASE & TELEGRAM CONFIGURATION
+    // =========================================================================
+    const USER_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyBKkpKcWkbhA8vjNeV8eMdSKYEdBkBtAco",
+      authDomain: "racionalna-d4a3b.firebaseapp.com",
+      projectId: "racionalna-d4a3b",
+      storageBucket: "racionalna-d4a3b.firebasestorage.app",
+      messagingSenderId: "629629564626",
+      appId: "1:629629564626:web:f5398d116d30f67ab99f0b"
+    };
+
+    const isSandbox = typeof __firebase_config !== 'undefined';
+    const firebaseConfig = isSandbox ? JSON.parse(__firebase_config) : USER_FIREBASE_CONFIG;
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'racionalna';
+
+    const fbApp = initializeApp(firebaseConfig);
+    const auth = getAuth(fbApp);
+    const db = getFirestore(fbApp);
+
+    // Strict Firestore path: /artifacts/{appId}/public/data/rooms/couple_main
+    const roomDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', 'couple_main');
+
+    // Initialize Telegram WebApp SDK if opened inside Telegram
+    const tg = window.Telegram?.WebApp || null;
+    let tgUser = null;
+    if (tg) {
+      try {
+        tg.ready();
+        tg.expand();
+        if (tg.setHeaderColor) tg.setHeaderColor('#141020');
+        if (tg.setBackgroundColor) tg.setBackgroundColor('#110e19');
+        tgUser = tg.initDataUnsafe?.user || null;
+      } catch (e) {}
+    }
+
+    function haptic(style = 'light') {
+      try {
+        if (!tg?.HapticFeedback) return;
+        if (style === 'success' || style === 'error') {
+          tg.HapticFeedback.notificationOccurred(style);
+        } else {
+          tg.HapticFeedback.impactOccurred(style);
+        }
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // 2. CONSTANTS & GAME CATALOG
+    // =========================================================================
+    const MOODS = [
+      { id: 'good',   emoji: '😌', labelM: 'Все добре',     labelF: 'Все добре' },
+      { id: 'miss',   emoji: '🥰', labelM: 'Сумую',         labelF: 'Сумую' },
+      { id: 'sleepy', emoji: '😴', labelM: 'Сонний',        labelF: 'Сонна' },
+      { id: 'work',   emoji: '💼', labelM: 'Працюю',        labelF: 'Працюю' },
+      { id: 'hungry', emoji: '🍕', labelM: 'Голодний',      labelF: 'Голодна' },
+      { id: 'cuddle', emoji: '🤗', labelM: 'Хочу на ручки', labelF: 'Хочу на ручки' }
+    ];
+
+    function getMoodLabel(moodId, pid) {
+      const m = MOODS.find(x => x.id === moodId) || MOODS[0];
+      return pid === 'p1' ? m.labelM : m.labelF;
+    }
+
+    const SHOP_ITEMS = [
+      { id: 'lights',      icon: '💡', name: 'Гірлянда',       price: 90,  desc: 'Теплі вогники під стелею' },
+      { id: 'plant',       icon: '🪴', name: 'Вазон',          price: 150, desc: 'Рослина в кімнату. Відкриває полив +5 ✨/день' },
+      { id: 'rug',         icon: '🧣', name: 'Затишний плед',  price: 200, desc: 'М’який картатий плед для теплих вечорів' },
+      { id: 'cat',         icon: '🐱', name: 'Котик',          price: 280, desc: 'Муркоче в кімнаті. Відкриває догляд +6 ✨/день' },
+      { id: 'fireplace',   icon: '🔥', name: 'Камін',          price: 360, desc: 'Живий піксельний вогонь і затишок' },
+      { id: 'carpathians', icon: '🏔️', name: 'Вид на Карпати', price: 500, desc: 'Засніжені вершини за вашим вікном' }
+    ];
+
+    const DAILY_QUESTIONS = [
+      'Який наш спільний момент за останній місяць згадується найчастіше?',
+      'Куди б ми телепортувалися просто зараз на дві години?',
+      'Яка маленька дрібниця сьогодні точно підняла б тобі настрій?',
+      'Яку смачну страву чи десерт нам варто приготувати разом?',
+      'Якби ми були героями 16-бітної гри, яка б у нас була суперсила на двох?',
+      'Який фільм або серіал ідеально підійде нам для затишного вечора?',
+      'Яку милу традицію ми могли б придумати тільки для нас двох?',
+      'Яка пісня у тебе найбільше асоціюється з нами?',
+      'Як би виглядав наш ідеальний лінивий вихідний без будильника?',
+      'Що найсмішніше траплялося з нами останнім часом?',
+      'Який маленький подарунок чи сюрприз тобі найбільше запам’ятався?',
+      'Про яку спільну подорож ти мрієш найбільше?',
+      'За що ти сьогодні хочеш сказати «дякую» партнеру?',
+      'Яке місце в нашому місті для тебе найзатишніше?'
+    ];
+
+    // =========================================================================
+    // 3. KYIV CALENDAR & TIME HELPERS
+    // =========================================================================
+    function getKyivDateKey(dateObj = new Date()) {
+      try {
+        const parts = new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Europe/Kyiv',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit'
+        }).formatToParts(dateObj);
+        const y = parts.find(p => p.type === 'year').value;
+        const m = parts.find(p => p.type === 'month').value;
+        const d = parts.find(p => p.type === 'day').value;
+        return `${y}-${m}-${d}`;
+      } catch (e) {
+        return dateObj.toISOString().slice(0, 10);
+      }
+    }
+
+    function diffDaysBetweenKeys(oldKey, newKey) {
+      if (!oldKey || !newKey || oldKey === newKey) return 0;
+      const d1 = new Date(`${oldKey}T00:00:00Z`);
+      const d2 = new Date(`${newKey}T00:00:00Z`);
+      return Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
+    }
+
+    function formatTimeNow() {
+      try {
+        return new Intl.DateTimeFormat('uk-UA', {
+          timeZone: 'Europe/Kyiv',
+          hour: '2-digit',
+          minute: '2-digit'
+        }).format(new Date());
+      } catch (e) {
+        return new Date().toTimeString().slice(0, 5);
+      }
+    }
+
+    function updateMidnightCountdown() {
+      const el = document.getElementById('midnightTimer');
+      if (!el) return;
+      try {
+        const parts = new Intl.DateTimeFormat('en-GB', {
+          timeZone: 'Europe/Kyiv',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false
+        }).formatToParts(new Date());
+        const h = parseInt(parts.find(p => p.type === 'hour').value, 10);
+        const m = parseInt(parts.find(p => p.type === 'minute').value, 10);
+        const minsLeft = (24 * 60) - (h * 60 + m);
+        const remH = Math.floor(minsLeft / 60);
+        const remM = minsLeft % 60;
+        el.textContent = `⏳ ${remH}г ${String(remM).padStart(2, '0')}хв`;
+      } catch (e) {
+        el.textContent = '⏳ 00:00';
+      }
+    }
+
+    // =========================================================================
+    // 4. SHARED STATE & REAL-TIME SYNC
+    // =========================================================================
+    function getDefaultState() {
+      return {
+        day: 1,
+        lastDateKey: getKyivDateKey(),
+        streak: 0,
+        freezeShields: 1,
+        sparkles: 0,
+        players: {
+          p1: { name: 'Хлопець', tgId: null, energy: 5, maxEnergy: 5, actedToday: false, breakUsedToday: false, mood: 'good' },
+          p2: { name: 'Дівчина', tgId: null, energy: 5, maxEnergy: 5, actedToday: false, breakUsedToday: false, mood: 'good' }
+        },
+        streakIncrementedToday: false,
+        ownedItems: [],
+        plantWateredToday: false,
+        catPettedToday: false,
+        dailyQuestion: {
+          index: 0,
+          answers: { p1: null, p2: null },
+          rewardClaimed: false
+        },
+        lastEvent: null,
+        logs: [
+          { icon: '✨', text: 'Ласкаво просимо до вашої Теплої Кімнати!', day: 1, time: formatTimeNow() }
+        ]
+      };
+    }
+
+    let state = getDefaultState();
+    let myRole = null;            // Local to this phone ('p1' or 'p2')
+    let soundEnabled = true;      // Local to this phone
+    let currentTab = 'actions';
+    let lastSeenEventId = null;
+    let initialLoadDone = false;
+    let isCloudReady = false;
+    let authUser = null;
+
+    function getPartnerId(pid) {
+      return pid === 'p1' ? 'p2' : 'p1';
+    }
+
+    function setSyncStatus(text, colorClass = 'text-[#72efdd]') {
+      const el = document.getElementById('syncStatus');
+      if (!el) return;
+      el.textContent = text;
+      el.className = `text-[10px] shrink-0 ${colorClass}`;
+    }
+
+    function addLog(icon, text) {
+      state.logs.unshift({ icon, text, day: state.day, time: formatTimeNow() });
+      if (state.logs.length > 40) state.logs.pop();
+    }
+
+    async function pushStateToCloud(eventObj = null) {
+      if (eventObj) {
+        state.lastEvent = {
+          id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          ...eventObj,
+          createdAt: Date.now()
+        };
+        lastSeenEventId = state.lastEvent.id;
+      }
+
+      if (!isCloudReady) return;
+      if (isSandbox && !authUser) return;
+
+      setSyncStatus('🟡 Збереження...', 'text-[#ffd166]');
+      try {
+        await setDoc(roomDocRef, state);
+        setSyncStatus('🟢 Онлайн', 'text-[#72efdd]');
+      } catch (err) {
+        console.error('Firestore write error:', err);
+        setSyncStatus('🔴 Помилка бази', 'text-[#ff85b3]');
+        showToast('⚠️ Помилка синхронізації', 'Перевір інтернет або налаштування Firestore Rules.');
+      }
+    }
+
+    // Automatic Kyiv midnight day rollover
+    async function checkDayRollover() {
+      const todayKey = getKyivDateKey();
+      const diff = diffDaysBetweenKeys(state.lastDateKey, todayKey);
+      if (diff <= 0) return false;
+
+      // Calculate missed full days
+      const missedDays = state.streakIncrementedToday ? (diff - 1) : diff;
+      if (missedDays > 0 && state.streak > 0) {
+        if (state.freezeShields >= missedDays) {
+          state.freezeShields -= missedDays;
+          addLog('🧊', `Щит заморозки (${missedDays}) врятував вашу серію!`);
+        } else {
+          state.streak = 0;
+          addLog('💨', 'Серія обнулилась — почніть нову сьогодні!');
+        }
+      }
+
+      state.day += 1;
+      state.lastDateKey = todayKey;
+      state.streakIncrementedToday = false;
+      ['p1', 'p2'].forEach(pid => {
+        state.players[pid].energy = state.players[pid].maxEnergy;
+        state.players[pid].actedToday = false;
+        state.players[pid].breakUsedToday = false;
+      });
+      state.plantWateredToday = false;
+      state.catPettedToday = false;
+      state.dailyQuestion = {
+        index: (state.dailyQuestion.index + 1) % DAILY_QUESTIONS.length,
+        answers: { p1: null, p2: null },
+        rewardClaimed: false
+      };
+
+      addLog('🌅', `Настав День ${state.day}! Енергія 5/5 та бонуси відновлені.`);
+      await pushStateToCloud();
+      return true;
+    }
+
+    // Connect to Firebase & subscribe to real-time updates
+    async function initCloudSync() {
+      const loadingSub = document.getElementById('loadingSubtext');
+
+      // Step 1: Authenticate (mandatory in sandbox; optional best-effort on user's test-mode project)
+      try {
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          authUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          authUser = cred.user;
+        }
+      } catch (authErr) {
+        console.warn('Auth skipped/unavailable:', authErr.code || authErr.message);
+        if (isSandbox) {
+          loadingSub.textContent = 'Не вдалося авторизуватись у пісочниці.';
+          return;
+        }
+      }
+
+      isCloudReady = true;
+
+      // Step 2: Subscribe to shared room document
+      onSnapshot(
+        roomDocRef,
+        async (snap) => {
+          if (!snap.exists()) {
+            state = getDefaultState();
+            await pushStateToCloud();
+          } else {
+            const incoming = snap.data();
+            // Deep-merge safely with defaults
+            const def = getDefaultState();
+            state = {
+              ...def,
+              ...incoming,
+              players: {
+                p1: { ...def.players.p1, ...(incoming.players?.p1 || {}) },
+                p2: { ...def.players.p2, ...(incoming.players?.p2 || {}) }
+              },
+              dailyQuestion: {
+                ...def.dailyQuestion,
+                ...(incoming.dailyQuestion || {}),
+                answers: {
+                  p1: incoming.dailyQuestion?.answers?.p1 ?? null,
+                  p2: incoming.dailyQuestion?.answers?.p2 ?? null
+                }
+              }
+            };
+          }
+
+          // Check if Kyiv midnight passed
+          await checkDayRollover();
+
+          // React to real-time partner events!
+          if (state.lastEvent && state.lastEvent.id !== lastSeenEventId) {
+            const isRecent = (Date.now() - (state.lastEvent.createdAt || 0)) < 30000;
+            const fromPartner = myRole && state.lastEvent.sender !== myRole;
+            lastSeenEventId = state.lastEvent.id;
+
+            if (initialLoadDone && isRecent && fromPartner) {
+              const ev = state.lastEvent;
+              if (['kiss', 'hug', 'tea', 'note'].includes(ev.type)) {
+                triggerCanvasAnim(ev.type, ev.sender, ev.text || '');
+                SFX.heart();
+                haptic('success');
+              } else if (ev.type === 'buy') {
+                spawnParticles(100, 62, 'sparkle', 18);
+                SFX.buy();
+              } else if (ev.type === 'water') {
+                spawnParticles(168, 72, 'sparkle', 10);
+                SFX.bonus();
+              } else if (ev.type === 'pet') {
+                spawnParticles(152, 94, 'heart', 8);
+                SFX.heart();
+              }
+              if (ev.toastTitle && ev.toastBody) {
+                showToast(ev.toastTitle, ev.toastBody);
+              }
+            }
+          }
+
+          // Auto-detect role by Telegram User ID on first load
+          if (!initialLoadDone) {
+            initialLoadDone = true;
+            document.getElementById('loadingOverlay').classList.add('hidden');
+
+            if (tgUser?.id) {
+              if (state.players.p1.tgId === tgUser.id) myRole = 'p1';
+              else if (state.players.p2.tgId === tgUser.id) myRole = 'p2';
+            } else {
+              // Outside Telegram (browser preview): allow easy role switching
+              document.getElementById('previewSwitchBtn').classList.remove('hidden');
+            }
+
+            if (!myRole) {
+              openRoleModal();
+            }
+          }
+
+          setSyncStatus('🟢 Онлайн', 'text-[#72efdd]');
+          renderUI();
+        },
+        (error) => {
+          console.error('Firestore listener error:', error);
+          document.getElementById('loadingOverlay').classList.add('hidden');
+          setSyncStatus('🔴 Немає доступу', 'text-[#ff85b3]');
+          if (!myRole) myRole = 'p1';
+          renderUI();
+          showToast('⚠️ Доступ до бази', 'Перевір Firestore Database (Test mode) у Firebase Console.');
+        }
+      );
+    }
+
+    // =========================================================================
+    // 5. ROLE SELECTION & CUSTOM CONFIRM MODAL
+    // =========================================================================
+    function openRoleModal() {
+      const modal = document.getElementById('roleModal');
+      const nameInput = document.getElementById('roleNameInput');
+      if (tgUser?.first_name && !nameInput.value) {
+        nameInput.value = tgUser.first_name.slice(0, 16);
+      } else if (myRole) {
+        nameInput.value = state.players[myRole].name;
+      }
+
+      document.getElementById('roleBtnP1').textContent = state.players.p1.name;
+      document.getElementById('roleBtnP2').textContent = state.players.p2.name;
+      document.getElementById('roleStatusP1').textContent = state.players.p1.tgId
+        ? (state.players.p1.tgId === tgUser?.id ? 'Це ти ✓' : 'Прив’язано ✓')
+        : 'Вільний слот';
+      document.getElementById('roleStatusP2').textContent = state.players.p2.tgId
+        ? (state.players.p2.tgId === tgUser?.id ? 'Це ти ✓' : 'Прив’язано ✓')
+        : 'Вільний слот';
+
+      modal.classList.remove('hidden');
+    }
+
+    async function selectRole(role) {
+      SFX.click();
+      haptic('medium');
+      myRole = role;
+      const customName = document.getElementById('roleNameInput').value.trim();
+
+      if (customName) {
+        state.players[role].name = customName;
+      } else if (tgUser?.first_name && (state.players[role].name === 'Хлопець' || state.players[role].name === 'Дівчина')) {
+        state.players[role].name = tgUser.first_name.slice(0, 16);
+      }
+
+      if (tgUser?.id) {
+        const other = getPartnerId(role);
+        if (state.players[other].tgId === tgUser.id) {
+          state.players[other].tgId = null;
+        }
+        state.players[role].tgId = tgUser.id;
+      }
+
+      document.getElementById('roleModal').classList.add('hidden');
+      renderUI();
+      await pushStateToCloud();
+      showToast('🏠 Ласкаво просимо!', `Ти зайшов(ла) як ${state.players[role].name}`);
+    }
+
+    async function saveMyName() {
+      if (!myRole) return;
+      const input = document.getElementById('renameInput');
+      const val = input.value.trim();
+      if (!val) { SFX.error(); return; }
+      SFX.click();
+      state.players[myRole].name = val;
+      input.value = '';
+      renderUI();
+      await pushStateToCloud();
+      showToast('✅ Ім’я оновлено', `Тепер тебе звати ${val}`);
+    }
+
+    let pendingConfirmAction = null;
+    function openConfirmModal(title, body, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmBody').textContent = body;
+      pendingConfirmAction = onConfirm;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirmModal').classList.add('hidden');
+      pendingConfirmAction = null;
+    }
+
+    function askResetProgress() {
+      openConfirmModal(
+        'Скинути всю кімнату?',
+        'Усі іскри, серія, куплені предмети та журнал будуть обнулені для обох гравців.',
+        async () => {
+          const p1Name = state.players.p1.name;
+          const p2Name = state.players.p2.name;
+          const p1Tg = state.players.p1.tgId;
+          const p2Tg = state.players.p2.tgId;
+          state = getDefaultState();
+          state.players.p1.name = p1Name;
+          state.players.p2.name = p2Name;
+          state.players.p1.tgId = p1Tg;
+          state.players.p2.tgId = p2Tg;
+          renderUI();
+          await pushStateToCloud();
+          showToast('↺ Скинуто', 'Кімнату розпочато з чистого аркуша.');
+        }
+      );
+    }
+
+    // =========================================================================
+    // 6. 8-BIT WEB AUDIO SYNTH
+    // =========================================================================
+    let audioCtx = null;
+    function playTone(freq, dur, type = 'square', vol = 0.05, delay = 0) {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (!audioCtx) return;
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+        gain.gain.setValueAtTime(0.001, audioCtx.currentTime + delay);
+        gain.gain.linearRampToValueAtTime(vol, audioCtx.currentTime + delay + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(audioCtx.currentTime + delay);
+        osc.stop(audioCtx.currentTime + delay + dur + 0.02);
+      } catch (e) {}
+    }
+
+    const SFX = {
+      click: () => playTone(440, 0.04, 'triangle', 0.04),
+      heart: () => {
+        playTone(587.3, 0.09, 'triangle', 0.07, 0);
+        playTone(784.0, 0.11, 'triangle', 0.07, 0.08);
+        playTone(1046.5, 0.16, 'triangle', 0.07, 0.16);
+      },
+      bonus: () => {
+        playTone(523.2, 0.08, 'square', 0.04, 0);
+        playTone(659.2, 0.08, 'square', 0.04, 0.07);
+        playTone(784.0, 0.14, 'square', 0.05, 0.14);
+      },
+      buy: () => {
+        playTone(523.2, 0.07, 'square', 0.05, 0);
+        playTone(659.2, 0.07, 'square', 0.05, 0.07);
+        playTone(784.0, 0.07, 'square', 0.05, 0.14);
+        playTone(1046.5, 0.2, 'square', 0.06, 0.21);
+      },
+      error: () => {
+        playTone(210, 0.1, 'sawtooth', 0.04, 0);
+        playTone(170, 0.12, 'sawtooth', 0.04, 0.09);
+      }
+    };
+
+    // =========================================================================
+    // 7. NOTIFICATION TOAST
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(title, body) {
+      const el = document.getElementById('tgToast');
+      document.getElementById('tgToastTitle').textContent = title;
+      document.getElementById('tgToastBody').textContent = body;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 3400);
+    }
+
+    // =========================================================================
+    // 8. CORE GAMEPLAY ACTIONS
+    // =========================================================================
+    function checkAndIncrementStreak(pid) {
+      state.players[pid].actedToday = true;
+      if (state.players.p1.actedToday && state.players.p2.actedToday && !state.streakIncrementedToday) {
+        state.streak += 1;
+        state.streakIncrementedToday = true;
+        state.sparkles += 8;
+        let shieldMsg = '';
+        if (state.streak % 14 === 0 && state.freezeShields < 3) {
+          state.freezeShields += 1;
+          shieldMsg = ' +1 🧊 Щит!';
+        }
+        addLog('🔥', `Обоє зайшли сьогодні! Серія: ${state.streak} дн. (+8 ✨)${shieldMsg}`);
+        setTimeout(() => {
+          showToast('🔥 Спільна серія +1!', `Обоє активні сьогодні! Нагорода: +8 ✨${shieldMsg}`);
+        }, 1200);
+      }
+    }
+
+    async function setMood(moodId) {
+      if (!myRole) return;
+      SFX.click();
+      haptic('light');
+      const pid = myRole;
+      const p = state.players[pid];
+      p.mood = moodId;
+      const m = MOODS.find(x => x.id === moodId);
+      const label = getMoodLabel(moodId, pid);
+      addLog(m.emoji, `${p.name} оновив(ла) стан: ${label}`);
+      showToast('✨ Стан оновлено', `Тепер твій стан: ${m.emoji} ${label}`);
+      renderUI();
+      await pushStateToCloud({
+        type: 'mood',
+        sender: pid,
+        toastTitle: `💫 ${p.name} оновив(ла) стан`,
+        toastBody: `${m.emoji} ${label}`
+      });
+    }
+
+    function toggleNoteDrawer() {
+      SFX.click();
+      const drawer = document.getElementById('noteDrawer');
+      const isHidden = drawer.classList.toggle('hidden');
+      if (!isHidden) document.getElementById('noteInput').focus();
+    }
+
+    function submitNote() {
+      const input = document.getElementById('noteInput');
+      const text = input.value.trim();
+      if (!text) { SFX.error(); haptic('error'); return; }
+      input.value = '';
+      document.getElementById('noteDrawer').classList.add('hidden');
+      performAction('note', text);
+    }
+
+    async function performAction(type, noteText = '') {
+      if (!myRole) { openRoleModal(); return; }
+      const pid = myRole;
+      const p = state.players[pid];
+      const partner = state.players[getPartnerId(pid)];
+
+      const config = {
+        kiss: { cost: 1, reward: 3, icon: '💋', log: `${p.name} поцілував(ла) ${partner.name}`, partnerToast: `${p.name} надіслав(ла) тобі ніжний поцілунок 💋`, selfToast: `Поцілунок надіслано для ${partner.name}! (+3 ✨)` },
+        hug:  { cost: 1, reward: 3, icon: '🤗', log: `${p.name} міцно обійняв(ла) ${partner.name}`, partnerToast: `${p.name} міцно тебе обіймає 🤗`, selfToast: `Обійми надіслано для ${partner.name}! (+3 ✨)` },
+        tea:  { cost: 2, reward: 7, icon: '☕', log: `${p.name} приніс(ла) теплий чай для ${partner.name}`, partnerToast: `${p.name} заварив(ла) для тебе теплий чай ☕`, selfToast: `Теплий чай для ${partner.name}! (+7 ✨)` },
+        note: { cost: 1, reward: 3, icon: '💌', log: `${p.name} залишив(ла) записку: «${noteText}»`, partnerToast: `Записка від ${p.name}: «${noteText}» 💌`, selfToast: `Записку залишено в кімнаті! (+3 ✨)` }
+      }[type];
+
+      if (!config) return;
+      if (p.energy < config.cost) {
+        SFX.error();
+        haptic('error');
+        showToast('❤️ Замало енергії', `Потрібно ${config.cost} ❤️. Візьми перерву (+1 ❤️) або зачекай до 00:00!`);
+        return;
+      }
+
+      p.energy -= config.cost;
+      state.sparkles += config.reward;
+      SFX.heart();
+      haptic('success');
+      addLog(config.icon, `${config.log} (+${config.reward} ✨)`);
+      showToast(`${config.icon} Відправлено!`, config.selfToast);
+      triggerCanvasAnim(type, pid, noteText);
+      checkAndIncrementStreak(pid);
+      renderUI();
+
+      await pushStateToCloud({
+        type,
+        sender: pid,
+        text: noteText,
+        toastTitle: `${config.icon} Тепла Кімната`,
+        toastBody: config.partnerToast
+      });
+    }
+
+    async function takeEnergyBreak() {
+      if (!myRole) return;
+      const p = state.players[myRole];
+      if (p.breakUsedToday) return;
+      if (p.energy >= p.maxEnergy) {
+        SFX.error();
+        haptic('error');
+        showToast('❤️ Енергія повна', `У тебе вже 5/5 ❤️! Витрать трохи енергії, а потім бери перерву.`);
+        return;
+      }
+      SFX.bonus();
+      haptic('medium');
+      p.breakUsedToday = true;
+      p.energy = Math.min(p.maxEnergy, p.energy + 1);
+      spawnParticles(myRole === 'p1' ? 58 : 142, 74, 'sparkle', 8);
+      addLog('⚡', `${p.name} взяв(ла) перерву та відновив(ла) +1 ❤️ енергії!`);
+      showToast('⚡ Перерва!', `Відновлено +1 ❤️ енергії.`);
+      renderUI();
+      await pushStateToCloud();
+    }
+
+    async function waterPlant() {
+      if (!myRole || !state.ownedItems.includes('plant') || state.plantWateredToday) return;
+      SFX.bonus();
+      haptic('medium');
+      state.plantWateredToday = true;
+      state.sparkles += 5;
+      const p = state.players[myRole];
+      spawnParticles(168, 72, 'sparkle', 10);
+      addLog('🪴', `${p.name} полив(ла) Вазон (+5 ✨)`);
+      showToast('🪴 Вазон полито!', `Ти подбав(ла) про рослинку (+5 ✨)`);
+      renderUI();
+      await pushStateToCloud({
+        type: 'water',
+        sender: myRole,
+        toastTitle: '🪴 Догляд за кімнатою',
+        toastBody: `${p.name} полив(ла) Вазон (+5 ✨)`
+      });
+    }
+
+    async function petCat() {
+      if (!myRole || !state.ownedItems.includes('cat') || state.catPettedToday) return;
+      SFX.heart();
+      haptic('medium');
+      state.catPettedToday = true;
+      state.sparkles += 6;
+      const p = state.players[myRole];
+      spawnParticles(152, 94, 'heart', 8);
+      addLog('🐱', `${p.name} погладив(ла) Котика (+6 ✨)`);
+      showToast('🐱 Мур-мур!', `Котик щасливий! Отримано +6 ✨`);
+      renderUI();
+      await pushStateToCloud({
+        type: 'pet',
+        sender: myRole,
+        toastTitle: '🐱 Мур-мур!',
+        toastBody: `${p.name} погладив(ла) Котика (+6 ✨)`
+      });
+    }
+
+    async function buyItem(itemId) {
+      if (!myRole) return;
+      const item = SHOP_ITEMS.find(i => i.id === itemId);
+      if (!item || state.ownedItems.includes(itemId)) return;
+      if (state.sparkles < item.price) {
+        SFX.error();
+        haptic('error');
+        showToast('✨ Замало іскор', `Потрібно ще ${item.price - state.sparkles} ✨.`);
+        return;
+      }
+      SFX.buy();
+      haptic('success');
+      state.sparkles -= item.price;
+      state.ownedItems.push(itemId);
+      const p = state.players[myRole];
+      spawnParticles(100, 62, 'sparkle', 18);
+      addLog(item.icon, `${p.name} купив(ла) для кімнати: ${item.name} (-${item.price} ✨)`);
+      showToast('🏠 Оновлення кімнати!', `У кімнаті з’явився предмет: ${item.name} ${item.icon}`);
+      renderUI();
+      await pushStateToCloud({
+        type: 'buy',
+        sender: myRole,
+        toastTitle: '🏠 Нова річ у кімнаті!',
+        toastBody: `${p.name} купив(ла) ${item.name} ${item.icon}`
+      });
+    }
+
+    async function submitDailyAnswer() {
+      if (!myRole) return;
+      const input = document.getElementById('questionInput');
+      const val = input.value.trim();
+      if (!val) { SFX.error(); haptic('error'); return; }
+
+      const pid = myRole;
+      const p = state.players[pid];
+      state.dailyQuestion.answers[pid] = val;
+      input.value = '';
+      SFX.click();
+      haptic('medium');
+
+      let toastTitle = '💬 Питання дня';
+      let toastBody = `${p.name} відповів(ла) на Питання дня! Напиши свою, щоб відкрити 🔒`;
+
+      if (state.dailyQuestion.answers.p1 && state.dailyQuestion.answers.p2 && !state.dailyQuestion.rewardClaimed) {
+        state.dailyQuestion.rewardClaimed = true;
+        state.sparkles += 12;
+        SFX.buy();
+        haptic('success');
+        spawnParticles(100, 52, 'heart', 14);
+        addLog('💬', 'Обоє відповіли на Питання дня! Нагорода: +12 ✨');
+        showToast('🎉 Відповіді відкрито!', 'Обоє відповіли на Питання дня! Отримано +12 ✨');
+        toastTitle = '🎉 Питання дня відкрито!';
+        toastBody = `${p.name} теж відповів(ла) — відповіді вже відкриті (+12 ✨)`;
+      } else {
+        showToast('💬 Збережено!', 'Твою відповідь приховано, поки партнер теж не відповість 🔒');
+      }
+
+      renderUI();
+      await pushStateToCloud({
+        type: 'question',
+        sender: pid,
+        toastTitle,
+        toastBody
+      });
+    }
+
+    function switchTab(tab) {
+      SFX.click();
+      currentTab = tab;
+      ['actions', 'question', 'shop', 'log'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`nav-${t}`);
+        btn.classList.toggle('pixel-btn-rose', t === tab);
+        btn.classList.toggle('pixel-btn-indigo', t !== tab);
+      });
+    }
+
+    // =========================================================================
+    // 9. UI RENDERING
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function renderUI() {
+      const role = myRole || 'p1';
+      const p1 = state.players.p1;
+      const p2 = state.players.p2;
+      const active = state.players[role];
+      const partner = state.players[getPartnerId(role)];
+
+      // Top Bar
+      document.getElementById('activePlayerIcon').textContent = role === 'p1' ? '👦' : '👧';
+      document.getElementById('activePlayerName').textContent = active.name;
+      document.getElementById('soundToggleBtn').textContent = soundEnabled ? '🔊' : '🔇';
+
+      // HUD
+      document.getElementById('streakCount').textContent = `${state.streak} дн.`;
+      document.getElementById('shieldCount').textContent = state.freezeShields;
+      document.getElementById('sparklesCount').textContent = state.sparkles;
+      document.getElementById('shopSparkles').textContent = state.sparkles;
+      document.getElementById('dayBadge').textContent = state.day;
+      document.getElementById('energyText').textContent = `${active.energy}/${active.maxEnergy}`;
+      document.getElementById('streakFlame').classList.toggle('flame-active', state.streakIncrementedToday);
+
+      const hudBreakBtn = document.getElementById('hudBreakBtn');
+      hudBreakBtn.classList.toggle('hidden', active.energy >= active.maxEnergy || active.breakUsedToday);
+
+      // Dual Checkmarks
+      document.getElementById('checkNameP1').textContent = p1.name;
+      document.getElementById('checkNameP2').textContent = p2.name;
+      const c1 = document.getElementById('checkP1');
+      const c2 = document.getElementById('checkP2');
+      c1.textContent = p1.actedToday ? '✓' : '';
+      c1.className = `inline-block w-3.5 h-3.5 rounded-sm border border-[#0e0b16] text-center leading-[12px] text-[10px] font-bold ${p1.actedToday ? 'bg-[#72efdd] text-[#111]' : 'bg-[#342b4f]'}`;
+      c2.textContent = p2.actedToday ? '✓' : '';
+      c2.className = `inline-block w-3.5 h-3.5 rounded-sm border border-[#0e0b16] text-center leading-[12px] text-[10px] font-bold ${p2.actedToday ? 'bg-[#ff85b3] text-[#111]' : 'bg-[#342b4f]'}`;
+
+      // Canvas Mood Badges
+      const m1 = MOODS.find(m => m.id === p1.mood) || MOODS[0];
+      const m2 = MOODS.find(m => m.id === p2.mood) || MOODS[0];
+      document.getElementById('moodBadgeP1').textContent = `${m1.emoji} ${getMoodLabel(m1.id, 'p1')}`;
+      document.getElementById('moodBadgeP2').textContent = `${m2.emoji} ${getMoodLabel(m2.id, 'p2')}`;
+
+      // Mood Grid
+      document.getElementById('moodPartnerName').textContent = partner.name;
+      document.getElementById('moodGrid').innerHTML = MOODS.map(m => {
+        const sel = active.mood === m.id;
+        const lbl = getMoodLabel(m.id, role);
+        return `<button onclick="setMood('${m.id}')" class="px-2 py-1.5 rounded text-xs border-2 border-[#0e0b16] transition flex items-center justify-center gap-1 ${
+          sel ? 'bg-[#ff85b3] text-[#1c1021] font-bold shadow-[inset_1px_1px_0_rgba(255,255,255,0.4)]' : 'bg-[#342b4f] text-[#fff6e9] hover:bg-[#433766]'
+        }"><span>${m.emoji}</span><span class="truncate">${lbl}</span></button>`;
+      }).join('');
+
+      // Free Daily Bonuses List
+      const hasPlant = state.ownedItems.includes('plant');
+      const hasCat = state.ownedItems.includes('cat');
+      const canBreak = !active.breakUsedToday && active.energy < active.maxEnergy;
+
+      document.getElementById('freeBonusesList').innerHTML = `
+        <div class="pixel-box-sm p-2 flex items-center justify-between gap-2">
+          <div class="text-xs">
+            <div class="font-bold text-[#72efdd]">⚡ Перерва (+1 ❤️)</div>
+            <div class="text-[11px] text-[#b5a9cf]">1 раз на день для кожного (при &lt;5 ❤️)</div>
+          </div>
+          <button onclick="takeEnergyBreak()" ${!canBreak ? 'disabled' : ''} class="pixel-btn pixel-btn-mint px-2.5 py-1 text-xs font-bold shrink-0">
+            ${active.breakUsedToday ? '✓ Взято' : '+1 ❤️'}
+          </button>
+        </div>
+
+        <div class="pixel-box-sm p-2 flex items-center justify-between gap-2 ${hasPlant ? '' : 'opacity-70'}">
+          <div class="text-xs">
+            <div class="font-bold text-[#72efdd]">🪴 Полити Вазон (+5 ✨)</div>
+            <div class="text-[11px] text-[#b5a9cf]">${hasPlant ? '0 ❤️ • 1 раз на день на пару' : '🔒 Купіть «Вазон» у крамничці'}</div>
+          </div>
+          ${hasPlant
+            ? `<button onclick="waterPlant()" ${state.plantWateredToday ? 'disabled' : ''} class="pixel-btn pixel-btn-mint px-2.5 py-1 text-xs font-bold shrink-0">${state.plantWateredToday ? '✓ Полито' : '💧 +5 ✨'}</button>`
+            : `<span class="text-xs px-2.5 py-1 rounded bg-[#1b1628] border border-[#0e0b16] text-[#8679a8] shrink-0">🔒</span>`
+          }
+        </div>
+
+        <div class="pixel-box-sm p-2 flex items-center justify-between gap-2 ${hasCat ? '' : 'opacity-70'}">
+          <div class="text-xs">
+            <div class="font-bold text-[#ffd166]">🐱 Погладити Котика (+6 ✨)</div>
+            <div class="text-[11px] text-[#b5a9cf]">${hasCat ? '0 ❤️ • 1 раз на день на пару' : '🔒 Купіть «Котик» у крамничці'}</div>
+          </div>
+          ${hasCat
+            ? `<button onclick="petCat()" ${state.catPettedToday ? 'disabled' : ''} class="pixel-btn pixel-btn-amber px-2.5 py-1 text-xs font-bold shrink-0">${state.catPettedToday ? '✓ Погладжено' : '🐾 +6 ✨'}</button>`
+            : `<span class="text-xs px-2.5 py-1 rounded bg-[#1b1628] border border-[#0e0b16] text-[#8679a8] shrink-0">🔒</span>`
+          }
+        </div>
+      `;
+
+      // Question Tab
+      const qIdx = state.dailyQuestion.index % DAILY_QUESTIONS.length;
+      document.getElementById('qDayNum').textContent = state.day;
+      document.getElementById('dailyQuestionText').textContent = DAILY_QUESTIONS[qIdx];
+      document.getElementById('qPlayerName').textContent = active.name;
+
+      const myAns = state.dailyQuestion.answers[role];
+      const partnerAns = state.dailyQuestion.answers[getPartnerId(role)];
+      const bothAns = Boolean(myAns && partnerAns);
+
+      document.getElementById('questionDot').classList.toggle('hidden', Boolean(myAns));
+      document.getElementById('questionFormArea').classList.toggle('hidden', Boolean(myAns));
+
+      const qArea = document.getElementById('questionAnswersArea');
+      if (bothAns) {
+        qArea.innerHTML = `
+          <div class="bg-[#1d332e] border-2 border-[#72efdd] rounded p-2 text-xs text-[#72efdd] font-bold text-center">
+            ✨ Обидві відповіді відкрито! (+12 ✨ нараховано)
+          </div>
+          <div class="pixel-box-sm p-2.5">
+            <div class="text-[11px] font-bold text-[#72efdd] mb-0.5">👦 ${escapeHtml(p1.name)}:</div>
+            <div class="text-sm text-white">${escapeHtml(state.dailyQuestion.answers.p1)}</div>
+          </div>
+          <div class="pixel-box-sm p-2.5">
+            <div class="text-[11px] font-bold text-[#ff85b3] mb-0.5">👧 ${escapeHtml(p2.name)}:</div>
+            <div class="text-sm text-white">${escapeHtml(state.dailyQuestion.answers.p2)}</div>
+          </div>
+        `;
+      } else {
+        let html = '';
+        if (myAns) {
+          html += `
+            <div class="pixel-box-sm p-2.5">
+              <div class="text-[11px] font-bold text-[#ffd166] mb-0.5">Твоя відповідь (${escapeHtml(active.name)}):</div>
+              <div class="text-sm text-white">${escapeHtml(myAns)}</div>
+            </div>
+          `;
+        }
+        html += `
+          <div class="bg-[#191426] border-2 border-dashed border-[#4e4173] rounded p-3 text-center space-y-1">
+            <div class="text-lg">🔒</div>
+            <div class="text-xs text-[#b5a9cf]">
+              ${partnerAns
+                ? `${escapeHtml(partner.name)} вже відповів(ла)! Напиши свою відповідь, щоб відкрити.`
+                : `Відповідь прихована, поки обоє не дадуть відповідь.`}
+            </div>
+          </div>
+        `;
+        qArea.innerHTML = html;
+      }
+
+      // Shop Tab with Progress Bars
+      document.getElementById('shopItemsList').innerHTML = SHOP_ITEMS.map(item => {
+        const owned = state.ownedItems.includes(item.id);
+        const pct = Math.min(100, Math.round((state.sparkles / item.price) * 100));
+        const canBuy = state.sparkles >= item.price;
+        return `
+          <div class="pixel-box-sm p-2.5 space-y-2">
+            <div class="flex items-center justify-between gap-2.5">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-10 h-10 rounded bg-[#1b1628] border-2 border-[#0e0b16] flex items-center justify-center text-xl shrink-0">
+                  ${item.icon}
+                </div>
+                <div class="min-w-0">
+                  <div class="text-sm font-bold text-[#fff6e9] leading-tight">${item.name}</div>
+                  <div class="text-[11px] text-[#b5a9cf] leading-snug mt-0.5">${item.desc}</div>
+                </div>
+              </div>
+              ${owned
+                ? `<span class="text-[11px] font-bold text-[#72efdd] bg-[#1b1628] px-2.5 py-1.5 rounded border border-[#0e0b16] shrink-0">✓ Куплено</span>`
+                : `<button onclick="buyItem('${item.id}')" class="pixel-btn ${canBuy ? 'pixel-btn-amber' : 'pixel-btn-indigo'} px-3 py-1.5 text-xs font-bold shrink-0">${item.price} ✨</button>`
+              }
+            </div>
+            ${!owned ? `
+              <div class="space-y-0.5">
+                <div class="flex justify-between text-[10px] text-[#b5a9cf]">
+                  <span>Прогрес</span>
+                  <span class="${canBuy ? 'text-[#72efdd] font-bold' : ''}">${Math.min(state.sparkles, item.price)} / ${item.price} ✨</span>
+                </div>
+                <div class="w-full h-2 bg-[#161221] border border-[#0e0b16] rounded-sm overflow-hidden">
+                  <div class="h-full transition-all duration-300 ${canBuy ? 'bg-[#72efdd]' : 'bg-[#ffd166]'}" style="width: ${pct}%"></div>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      // Log Tab
+      document.getElementById('activityLogList').innerHTML = (state.logs || []).map(l => `
+        <div class="flex items-start justify-between gap-2 bg-[#1c172b] px-2.5 py-2 rounded border border-[#2f2747]">
+          <div class="flex items-start gap-2 min-w-0">
+            <span class="shrink-0">${l.icon}</span>
+            <span class="text-[#f0e9ff] leading-snug break-words">${escapeHtml(l.text)}</span>
+          </div>
+          <span class="text-[10px] text-[#8679a8] shrink-0 mt-0.5">Д${l.day || 1} ${l.time}</span>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 10. HTML5 CANVAS 16-BIT PIXEL ROOM ENGINE (200x122 Logical Grid)
+    // =========================================================================
+    const canvas = document.getElementById('roomCanvas');
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+
+    let frame = 0;
+    let particles = [];
+    let snowFlakes = [];
+    let animState = { type: null, sender: 'p1', timer: 0, duration: 150 };
+    let noteTimer = null;
+
+    for (let i = 0; i < 18; i++) {
+      snowFlakes.push({
+        x: 74 + Math.random() * 52,
+        y: 16 + Math.random() * 34,
+        speed: 0.25 + Math.random() * 0.35
+      });
+    }
+
+    function spawnParticles(x, y, kind, count = 6) {
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x: x + (Math.random() - 0.5) * 18,
+          y: y + (Math.random() - 0.5) * 10,
+          vx: (Math.random() - 0.5) * 0.35,
+          vy: -0.35 - Math.random() * 0.45,
+          life: 45 + Math.random() * 28,
+          kind
+        });
+      }
+    }
+
+    function triggerCanvasAnim(type, sender, noteMsg = '') {
+      animState = { type, sender, timer: 0, duration: type === 'note' ? 115 : 150 };
+      if (type === 'note' && noteMsg) {
+        const b = document.getElementById('noteBubble');
+        document.getElementById('noteBubbleSender').textContent = state.players[sender].name + ':';
+        document.getElementById('noteBubbleText').textContent = noteMsg;
+        b.classList.remove('hidden');
+        clearTimeout(noteTimer);
+        noteTimer = setTimeout(() => b.classList.add('hidden'), 4200);
+      }
+    }
+
+    function px(x, y, w, h, color) {
+      ctx.fillStyle = color;
+      ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    }
+
+    function drawWindow() {
+      const wx = 70, wy = 12, ww = 60, wh = 36;
+
+      if (state.ownedItems.includes('carpathians')) {
+        px(wx, wy, ww, 11, '#1d1c42');
+        px(wx, wy + 11, ww, 11, '#5d3469');
+        px(wx, wy + 22, ww, 14, '#cf6b6b');
+        px(wx, wy + 30, ww, 6, '#e89973');
+
+        [[76, 15], [89, 18], [108, 15], [122, 19], [99, 14]].forEach(([sx, sy], i) => {
+          if ((frame + i * 19) % 55 < 40) px(sx, sy, 1, 1, '#fff6d6');
+        });
+
+        for (let i = 0; i < 18; i++) {
+          px(wx + 2 + i, wy + 34 - i, 36 - i * 2, 1, i > 11 ? '#f5f9ff' : '#3e4f6e');
+        }
+        for (let i = 0; i < 15; i++) {
+          px(wx + 24 + i, wy + 34 - i, 30 - i * 2, 1, i > 9 ? '#ffffff' : '#2d3b54');
+        }
+
+        [[wx + 5, wy + 29], [wx + 14, wy + 30], [wx + 48, wy + 29], [wx + 53, wy + 30]].forEach(([tx, ty]) => {
+          px(tx + 1, ty, 2, 2, '#1d4d3e');
+          px(tx, ty + 2, 4, 2, '#163d31');
+          px(tx - 1, ty + 4, 6, 2, '#102e25');
+        });
+        px(wx + 31, wy + 31, 6, 4, '#3d2822');
+        px(wx + 30, wy + 29, 8, 2, '#e6eef8');
+        px(wx + 33, wy + 32, 2, 2, '#ffd166');
+
+        ctx.fillStyle = '#ffffff';
+        snowFlakes.forEach(s => {
+          s.y += s.speed;
+          s.x += Math.sin((frame + s.y) * 0.05) * 0.12;
+          if (s.y > wy + wh - 2) { s.y = wy + 2; s.x = wx + 2 + Math.random() * (ww - 4); }
+          ctx.fillRect(Math.round(s.x), Math.round(s.y), 1, 1);
+        });
+      } else {
+        px(wx, wy, ww, 20, '#141733');
+        px(wx, wy + 20, ww, 16, '#23244d');
+        px(wx, wy + 29, ww, 7, '#2f2d5e');
+
+        px(wx + 43, wy + 5, 7, 7, '#fff3b0');
+        px(wx + 45, wy + 4, 5, 5, '#141733');
+
+        px(wx + 2, wy + 29, 10, 7, '#191836');
+        px(wx + 15, wy + 31, 12, 5, '#191836');
+        px(wx + 44, wy + 28, 13, 8, '#191836');
+        px(wx + 48, wy + 31, 2, 2, '#ffd166');
+
+        [[78, 17], [90, 23], [103, 16], [83, 28], [116, 25], [96, 28]].forEach(([sx, sy], i) => {
+          if ((frame + i * 17) % 60 < 45) px(sx, sy, 1, 1, '#fff8d6');
+        });
+      }
+
+      px(wx - 2, wy - 2, ww + 4, 2, '#5c3c2e');
+      px(wx - 3, wy + wh, ww + 6, 3, '#7d5440');
+      px(wx - 3, wy + wh, ww + 6, 1, '#996a52');
+      px(wx - 2, wy, 2, wh, '#5c3c2e');
+      px(wx + ww, wy, 2, wh, '#5c3c2e');
+      px(wx + ww / 2 - 1, wy, 2, wh, '#5c3c2e');
+      px(wx, wy + wh / 2 - 1, ww, 2, '#5c3c2e');
+
+      px(wx - 7, wy - 3, ww + 14, 2, '#3d251d');
+      px(wx - 8, wy - 4, 2, 4, '#ffd166');
+      px(wx + ww + 6, wy - 4, 2, 4, '#ffd166');
+
+      px(wx - 6, wy - 1, 9, wh + 3, '#96476f');
+      px(wx - 4, wy - 1, 2, wh + 3, '#b85c8a');
+      px(wx - 1, wy - 1, 2, wh + 3, '#7a3659');
+      px(wx - 6, wy + 22, 8, 2, '#ffd166');
+
+      px(wx + ww - 3, wy - 1, 9, wh + 3, '#96476f');
+      px(wx + ww - 1, wy - 1, 2, wh + 3, '#b85c8a');
+      px(wx + ww + 2, wy - 1, 2, wh + 3, '#7a3659');
+      px(wx + ww - 2, wy + 22, 8, 2, '#ffd166');
+    }
+
+    function drawRoom() {
+      // 1. Ceiling Wooden Beam
+      px(0, 0, 200, 4, '#3d2720');
+      px(0, 3, 200, 1, '#54372d');
+      px(0, 4, 200, 2, '#261b36');
+
+      // 2. Upper Wall
+      px(0, 6, 200, 44, '#3b2c4c');
+      for (let x = 0; x < 200; x += 10) px(x, 6, 2, 44, '#443357');
+      for (let x = 5; x < 200; x += 20) {
+        px(x, 18, 1, 1, '#523e69');
+        px(x, 36, 1, 1, '#523e69');
+      }
+
+      // 3. Lower Wall Wooden Wainscoting
+      px(0, 50, 200, 2, '#6b4736');
+      px(0, 52, 200, 1, '#3b241c');
+      px(0, 53, 200, 20, '#4c3227');
+      for (let x = 4; x < 200; x += 16) {
+        px(x, 55, 12, 15, '#402920');
+        px(x + 1, 56, 10, 13, '#54382c');
+      }
+      px(0, 73, 200, 3, '#38231b');
+
+      // 4. Warm Honey-Oak Plank Floor
+      px(0, 76, 200, 46, '#6b4732');
+      for (let row = 0; row < 7; row++) {
+        const y = 76 + row * 7;
+        if (row % 2 === 1) px(0, y, 200, 7, '#63412d');
+        px(0, y, 200, 1, '#4f3222');
+        const offset = (row % 2) * 18;
+        for (let x = offset; x < 200; x += 36) px(x, y + 1, 1, 6, '#523524');
+      }
+
+      // Soft angled light cast from window
+      ctx.fillStyle = state.ownedItems.includes('carpathians')
+        ? 'rgba(255, 200, 160, 0.07)'
+        : 'rgba(170, 195, 255, 0.06)';
+      ctx.beginPath();
+      ctx.moveTo(74, 76);
+      ctx.lineTo(126, 76);
+      ctx.lineTo(138, 108);
+      ctx.lineTo(62, 108);
+      ctx.closePath();
+      ctx.fill();
+
+      // 5. Window & Wall Decor
+      drawWindow();
+
+      px(44, 18, 14, 12, '#6b4736');
+      px(46, 20, 10, 8, '#fff2e2');
+      px(49, 22, 2, 2, '#ff6b9d');
+      px(52, 22, 2, 2, '#ff6b9d');
+      px(50, 23, 3, 2, '#ff6b9d');
+      px(51, 25, 1, 1, '#ff6b9d');
+
+      px(145, 28, 42, 3, '#6b4736');
+      px(145, 28, 42, 1, '#875c47');
+      px(150, 31, 2, 3, '#402920');
+      px(180, 31, 2, 3, '#402920');
+      px(148, 21, 3, 7, '#ff85b3');
+      px(151, 20, 3, 8, '#72efdd');
+      px(154, 22, 3, 6, '#ffd166');
+      px(158, 24, 7, 2, '#b39cc7');
+      px(158, 26, 8, 2, '#e07a5f');
+      px(169, 25, 4, 3, '#c96547');
+      px(170, 23, 2, 2, '#74c69d');
+      px(178, 22, 5, 6, '#a8dadc');
+      px(179, 21, 3, 1, '#ffd166');
+      const jarGlow = (Math.floor(frame / 20) % 2 === 0);
+      px(180, 24, 1, 2, jarGlow ? '#fff3b0' : '#ffd166');
+      ctx.fillStyle = `rgba(255, 230, 140, ${jarGlow ? 0.14 : 0.08})`;
+      ctx.beginPath();
+      ctx.arc(180, 25, 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 6. Cozy Center Sofa
+      const sx = 72, sy = 57;
+      px(sx + 2, sy, 52, 13, '#7b5c8c');
+      px(sx + 4, sy + 1, 48, 10, '#9673ab');
+      px(sx + 27, sy + 2, 2, 9, '#7b5c8c');
+      px(sx + 6, sy + 5, 8, 6, '#ff99c2');
+      px(sx + 7, sy + 6, 6, 4, '#ffb3d1');
+      px(sx + 42, sy + 5, 8, 6, '#ffd166');
+      px(sx + 43, sy + 6, 6, 4, '#ffe28a');
+      px(sx + 3, sy + 11, 50, 7, '#b594c9');
+      px(sx + 3, sy + 16, 50, 3, '#5c3c2e');
+      px(sx, sy + 6, 4, 14, '#6e4936');
+      px(sx + 52, sy + 6, 4, 14, '#6e4936');
+      px(sx + 2, sy + 19, 3, 3, '#3d251d');
+      px(sx + 51, sy + 19, 3, 3, '#3d251d');
+
+      // 7. Rug / Cozy Blanket
+      if (state.ownedItems.includes('rug')) {
+        for (let y = 87; y <= 111; y += 3) {
+          px(31, y, 3, 1, '#f2cc8f');
+          px(166, y, 3, 1, '#f2cc8f');
+        }
+        px(34, 85, 132, 29, '#7d3359');
+        px(37, 88, 126, 23, '#a64d79');
+        px(41, 91, 118, 17, '#cc6e9b');
+        for (let x = 44; x < 154; x += 10) {
+          px(x, 89, 4, 1, '#ffd166');
+          px(x, 109, 4, 1, '#ffd166');
+        }
+        px(43, 94, 24, 12, '#e07a5f');
+        px(47, 94, 4, 12, '#f2cc8f');
+        px(57, 94, 4, 12, '#f2cc8f');
+        px(43, 98, 24, 2, '#3d405b');
+        px(134, 91, 13, 8, '#ffd166');
+        px(136, 92, 9, 5, '#ffe89c');
+        px(123, 97, 12, 7, '#72efdd');
+        px(125, 98, 8, 4, '#a3f7eb');
+      } else {
+        for (let y = 92; y <= 108; y += 3) {
+          px(45, y, 2, 1, '#e8dcc8');
+          px(153, y, 2, 1, '#e8dcc8');
+        }
+        px(47, 90, 106, 21, '#7a3e5e');
+        px(50, 92, 100, 17, '#965175');
+        px(54, 95, 92, 11, '#b56e92');
+      }
+
+      // 8. Fireplace OR Nightstand + Lamp
+      if (state.ownedItems.includes('fireplace')) {
+        const fx = 6, fy = 48;
+        px(fx + 5, 4, 18, fy - 4, '#593935');
+        px(fx + 7, 14, 5, 2, '#6e4943');
+        px(fx + 14, 24, 5, 2, '#6e4943');
+        px(fx + 8, 36, 6, 2, '#6e4943');
+        px(fx, fy, 29, 32, '#6e4740');
+        px(fx - 1, fy, 31, 3, '#8f5e4d');
+        px(fx - 1, fy, 31, 1, '#ab7663');
+        px(fx + 1, fy + 29, 27, 3, '#4a302b');
+        px(fx + 4, fy - 5, 3, 5, '#fff6e9');
+        px(fx + 5, fy - 7, 1, 2, (frame % 16 < 8) ? '#ffd166' : '#ff9f1c');
+        px(fx + 22, fy - 4, 3, 4, '#ff99c2');
+        px(fx + 23, fy - 6, 1, 2, (frame % 14 < 7) ? '#ffd166' : '#ff9f1c');
+        px(fx + 5, fy + 8, 19, 21, '#1a1219');
+        px(fx + 7, fy + 24, 15, 3, '#4f2d1f');
+        px(fx + 9, fy + 23, 11, 2, '#693c29');
+        const fl = Math.floor(frame / 6) % 3;
+        px(fx + 8, fy + 17 - (fl === 1 ? 1 : 0), 13, 7, '#e85d04');
+        px(fx + 10, fy + 14 - (fl === 2 ? 2 : 0), 9, 9, '#f48c06');
+        px(fx + 12, fy + 17 - (fl === 0 ? 1 : 0), 5, 6, '#ffd166');
+        ctx.fillStyle = `rgba(255, 160, 50, ${0.13 + Math.sin(frame * 0.14) * 0.03})`;
+        ctx.beginPath();
+        ctx.arc(fx + 14, fy + 21, 26, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        px(15, 22, 12, 12, '#6b4736');
+        px(17, 24, 8, 8, '#23244d');
+        px(20, 26, 3, 3, '#ffd166');
+        px(21, 26, 2, 2, '#23244d');
+        px(10, 61, 24, 19, '#634130');
+        px(9, 60, 26, 2, '#825842');
+        px(12, 64, 20, 6, '#7a523e');
+        px(21, 66, 2, 2, '#ffd166');
+        px(12, 72, 20, 6, '#7a523e');
+        px(21, 74, 2, 2, '#ffd166');
+        px(20, 54, 4, 6, '#c9b6d9');
+        px(16, 46, 12, 8, '#ffd166');
+        px(17, 46, 10, 2, '#ffe89c');
+        px(11, 57, 7, 3, '#72efdd');
+        ctx.fillStyle = `rgba(255, 209, 102, ${0.11 + Math.sin(frame * 0.05) * 0.03})`;
+        ctx.beginPath();
+        ctx.arc(22, 51, 19, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 9. Fairy Lights
+      if (state.ownedItems.includes('lights')) {
+        const colors = ['#ffd166', '#ff85b3', '#72efdd', '#ffe8a3'];
+        for (let i = 0; i < 20; i++) {
+          const lx = 4 + i * 10;
+          const arcPhase = (i % 10) / 9;
+          const sag = Math.round(Math.sin(arcPhase * Math.PI) * 6);
+          const ly = 6 + sag;
+          px(lx, ly - 1, 10, 1, '#241b36');
+          const c = colors[i % colors.length];
+          const bright = (Math.floor(frame / 18) + i) % 2 === 0;
+          px(lx + 4, ly, 2, 2, bright ? c : '#534570');
+          if (bright) {
+            ctx.fillStyle = c + '38';
+            ctx.fillRect(lx + 2, ly - 1, 6, 5);
+          }
+        }
+      }
+
+      // 10. Potted Plant
+      if (state.ownedItems.includes('plant')) {
+        const pxX = 166, pxY = 66;
+        px(pxX - 1, pxY + 15, 16, 2, 'rgba(0,0,0,0.22)');
+        px(pxX + 1, pxY + 8, 12, 8, '#c96547');
+        px(pxX, pxY + 6, 14, 3, '#e07a5f');
+        px(pxX + 2, pxY + 10, 10, 1, '#a84f34');
+        px(pxX + 6, pxY - 4, 2, 10, '#2d6a4f');
+        px(pxX + 1, pxY + 1, 5, 4, '#52b788');
+        px(pxX + 8, pxY, 5, 4, '#74c69d');
+        px(pxX + 2, pxY - 4, 4, 3, '#74c69d');
+        px(pxX + 8, pxY - 5, 4, 3, '#95d5b2');
+        px(pxX + 5, pxY - 7, 4, 3, '#ff85b3');
+        px(pxX + 6, pxY - 6, 2, 1, '#ffd166');
+        if (state.plantWateredToday && frame % 50 < 25) {
+          px(pxX + 3, pxY - 2, 1, 1, '#a3f7eb');
+          px(pxX + 11, pxY + 1, 1, 1, '#a3f7eb');
+        }
+      }
+
+      // 11. Pixel Cat
+      if (state.ownedItems.includes('cat')) {
+        const cx = 148, cy = 96;
+        const wag = Math.floor(frame / 18) % 2;
+        const breathe = Math.floor(frame / 36) % 2;
+        px(cx - 3, cy + 8, 18, 5, '#6b4e96');
+        px(cx - 2, cy + 7, 16, 4, '#8b68bd');
+        px(cx + 11, cy + 4 - wag, 3, 2, '#e88d3c');
+        px(cx + 13, cy + 2 - wag, 2, 3, '#f4a261');
+        px(cx + 1, cy + 3 + breathe, 10, 7 - breathe, '#f4a261');
+        px(cx + 3, cy + 5 + breathe, 5, 4 - breathe, '#ffe5b4');
+        px(cx + 5, cy + 3 + breathe, 2, 1, '#d97b29');
+        px(cx + 8, cy + 4 + breathe, 2, 1, '#d97b29');
+        px(cx, cy - 1, 9, 6, '#f4a261');
+        px(cx, cy - 3, 2, 2, '#f4a261');
+        px(cx + 7, cy - 3, 2, 2, '#f4a261');
+        px(cx + 1, cy - 2, 1, 1, '#ffb3c6');
+        px(cx + 7, cy - 2, 1, 1, '#ffb3c6');
+        if (frame % 130 > 8) {
+          px(cx + 2, cy + 1, 1, 1, '#1a1625');
+          px(cx + 6, cy + 1, 1, 1, '#1a1625');
+        } else {
+          px(cx + 2, cy + 1, 2, 1, '#1a1625');
+          px(cx + 5, cy + 1, 2, 1, '#1a1625');
+        }
+        px(cx + 4, cy + 2, 1, 1, '#ff85b3');
+        if (frame % 230 === 0) spawnParticles(cx + 4, cy - 5, 'heart', 1);
+      }
+    }
+
+    function drawAvatar(x, y, isBoy, opts = {}) {
+      const bob = Math.floor(frame / 28) % 2;
+      const blink = (frame + (isBoy ? 0 : 45)) % 150 < 6;
+      const by = Math.round(y + (opts.hop ? -Math.abs(Math.sin(frame * 0.35)) * 5 : bob));
+
+      px(x - 1, y + 23, 14, 3, 'rgba(0,0,0,0.3)');
+      px(x + 2, by + 18, 3, 5, isBoy ? '#2b3a55' : '#3a2d4d');
+      px(x + 7, by + 18, 3, 5, isBoy ? '#2b3a55' : '#3a2d4d');
+      px(x + 2, by + 22, 3, 2, '#fff6e9');
+      px(x + 7, by + 22, 3, 2, '#fff6e9');
+
+      const shirtMain = isBoy ? '#4ea8de' : '#ff85b3';
+      const shirtShade = isBoy ? '#3a86b8' : '#e05c97';
+      px(x + 1, by + 10, 10, 9, shirtMain);
+      px(x + 1, by + 17, 10, 2, shirtShade);
+      px(x - 1, by + 11, 2, 6, shirtShade);
+      px(x + 11, by + 11, 2, 6, shirtShade);
+
+      px(x + 1, by, 10, 10, '#ffdfc4');
+      if (isBoy) {
+        px(x + 1, by - 2, 10, 4, '#2a2030');
+        px(x, by, 2, 4, '#2a2030');
+        px(x + 10, by, 2, 3, '#2a2030');
+      } else {
+        px(x, by - 2, 12, 4, '#6b3e2e');
+        px(x - 1, by + 1, 3, 10, '#6b3e2e');
+        px(x + 10, by + 1, 3, 10, '#6b3e2e');
+        px(x + 9, by, 2, 1, '#ffd166');
+      }
+
+      if (!blink) {
+        px(x + 3, by + 4, 2, 2, '#1a1625');
+        px(x + 7, by + 4, 2, 2, '#1a1625');
+        px(x + 3, by + 4, 1, 1, '#ffffff');
+        px(x + 7, by + 4, 1, 1, '#ffffff');
+      } else {
+        px(x + 3, by + 5, 2, 1, '#1a1625');
+        px(x + 7, by + 5, 2, 1, '#1a1625');
+      }
+
+      if (opts.blush || !isBoy) {
+        ctx.fillStyle = opts.blush ? '#ff5c8a' : 'rgba(255, 133, 179, 0.5)';
+        ctx.fillRect(Math.round(x + 2), Math.round(by + 6), 2, 1);
+        ctx.fillRect(Math.round(x + 8), Math.round(by + 6), 2, 1);
+      }
+
+      if (opts.holdingTea) {
+        const mx = isBoy ? x + 11 : x - 4;
+        px(mx, by + 12, 5, 5, '#ffffff');
+        px(mx + 1, by + 13, 3, 2, '#d97706');
+      }
+    }
+
+    function drawParticles() {
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= 1;
+        if (p.life <= 0) { particles.splice(i, 1); continue; }
+        ctx.globalAlpha = Math.min(1, p.life / 20);
+        if (p.kind === 'heart') {
+          px(p.x, p.y, 2, 2, '#ff5c8a');
+          px(p.x + 3, p.y, 2, 2, '#ff5c8a');
+          px(p.x + 1, p.y + 1, 3, 2, '#ff5c8a');
+          px(p.x + 2, p.y + 3, 1, 1, '#ff5c8a');
+        } else if (p.kind === 'sparkle') {
+          px(p.x + 1, p.y, 1, 3, '#ffd166');
+          px(p.x, p.y + 1, 3, 1, '#ffd166');
+        } else if (p.kind === 'steam') {
+          px(p.x, p.y, 2, 2, '#ffffff');
+        }
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    function animate() {
+      frame++;
+      ctx.clearRect(0, 0, 200, 122);
+      drawRoom();
+
+      let p1x = 56, p2x = 132;
+      let p1y = 75, p2y = 75;
+      let p1Opt = {}, p2Opt = {};
+
+      if (animState.type) {
+        animState.timer++;
+        const t = animState.timer;
+        const d = animState.duration;
+        let f = 0;
+        if (t < d * 0.25) f = t / (d * 0.25);
+        else if (t < d * 0.75) f = 1;
+        else f = Math.max(0, 1 - (t - d * 0.75) / (d * 0.25));
+
+        if (animState.type === 'kiss' || animState.type === 'hug') {
+          p1x = 56 + 32 * f;
+          p2x = 132 - 32 * f;
+          if (f === 1) {
+            p1Opt.blush = true;
+            p2Opt.blush = true;
+            if (animState.type === 'hug') {
+              ctx.fillStyle = 'rgba(255, 209, 102, 0.22)';
+              ctx.beginPath();
+              ctx.arc(100, 86, 18 + Math.sin(frame * 0.2) * 2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            if (t % 12 === 0) spawnParticles(100, 69, 'heart', 2);
+          }
+        } else if (animState.type === 'tea') {
+          if (animState.sender === 'p1') {
+            p1x = 56 + 56 * f;
+            p1Opt.holdingTea = true;
+            if (f === 1 && t % 12 === 0) {
+              spawnParticles(p1x + 13, p1y + 8, 'steam', 1);
+              spawnParticles(p2x + 6, p2y, 'sparkle', 1);
+            }
+          } else {
+            p2x = 132 - 56 * f;
+            p2Opt.holdingTea = true;
+            if (f === 1 && t % 12 === 0) {
+              spawnParticles(p2x - 2, p2y + 8, 'steam', 1);
+              spawnParticles(p1x + 6, p1y, 'sparkle', 1);
+            }
+          }
+        } else if (animState.type === 'note') {
+          if (animState.sender === 'p1') p1Opt.hop = true;
+          else p2Opt.hop = true;
+          if (t % 15 === 0) spawnParticles(animState.sender === 'p1' ? p1x + 6 : p2x + 6, 68, 'sparkle', 1);
+        }
+
+        if (t >= d) animState.type = null;
+      }
+
+      drawAvatar(p1x, p1y, true, p1Opt);
+      drawAvatar(p2x, p2y, false, p2Opt);
+      drawParticles();
+
+      requestAnimationFrame(animate);
+    }
+
+    // =========================================================================
+    // 11. EXPOSE HANDLERS TO WINDOW & STARTUP
+    // =========================================================================
+    window.selectRole = selectRole;
+    window.openRoleModal = openRoleModal;
+    window.closeConfirmModal = closeConfirmModal;
+    window.askResetProgress = askResetProgress;
+    window.saveMyName = saveMyName;
+    window.setMood = setMood;
+    window.toggleNoteDrawer = toggleNoteDrawer;
+    window.submitNote = submitNote;
+    window.performAction = performAction;
+    window.takeEnergyBreak = takeEnergyBreak;
+    window.waterPlant = waterPlant;
+    window.petCat = petCat;
+    window.buyItem = buyItem;
+    window.submitDailyAnswer = submitDailyAnswer;
+    window.switchTab = switchTab;
+
+    document.getElementById('soundToggleBtn').addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      if (soundEnabled) SFX.click();
+      renderUI();
+    });
+
+    document.getElementById('confirmOkBtn').addEventListener('click', async () => {
+      const fn = pendingConfirmAction;
+      closeConfirmModal();
+      if (fn) await fn();
+    });
+
+    document.getElementById('noteInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') submitNote();
+    });
+
+    function startApp() {
+      updateMidnightCountdown();
+      setInterval(() => {
+        updateMidnightCountdown();
+        if (isCloudReady) checkDayRollover();
+      }, 60000);
+      renderUI();
+      animate();
+      initCloudSync();
+    }
+
+    if (document.readyState === 'complete') {
+      startApp();
+    } else {
+      window.addEventListener('load', startApp);
+    }
+  </script>
+</body>
+</html>
