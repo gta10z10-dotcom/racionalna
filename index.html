@@ -9,10 +9,10 @@
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts: Pixelify Sans (Cyrillic friendly) -->
+  <!-- Google Fonts: Readable retro-pixel fonts with Ukrainian Cyrillic support -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Tektur:wght@400;500;600;700&family=Tiny5&display=swap" rel="stylesheet">
 
   <style>
     :root {
@@ -37,11 +37,16 @@
     body {
       background-color: var(--bg-outer);
       color: var(--cream);
-      font-family: 'Pixelify Sans', sans-serif;
+      font-family: 'Tektur', sans-serif;
+      letter-spacing: 0.015em;
       margin: 0;
       padding: 0;
       overflow-x: hidden;
     }
+
+    body.font-tektur { font-family: 'Tektur', sans-serif; letter-spacing: 0.015em; }
+    body.font-tiny5 { font-family: 'Tiny5', sans-serif; letter-spacing: 0.03em; }
+    body.font-pixelify { font-family: 'Pixelify Sans', sans-serif; letter-spacing: 0; }
 
     /* Crisp stepped pixel borders */
     .pixel-box {
@@ -322,6 +327,20 @@
       <!-- ==================== TAB 1: ДІЇ (ACTIONS & MOOD) ==================== -->
       <div id="tab-actions" class="space-y-3">
 
+        <!-- Streak Reminder Banner (shown when partner hasn't acted today) -->
+        <div id="streakNudgeBanner" class="hidden pixel-box p-2.5 flex items-center justify-between gap-2 bg-[#2e223d]">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-lg shrink-0">🔥</span>
+            <div class="text-xs leading-snug min-w-0">
+              <div class="font-bold text-[#ffd166] truncate"><span id="nudgePartnerName">Партнер</span> ще не заходив(ла)</div>
+              <div class="text-[11px] text-[#b5a9cf]">Надішли пуш у Telegram про вогник</div>
+            </div>
+          </div>
+          <button id="nudgeBtn" onclick="nudgePartnerForStreak()" class="pixel-btn pixel-btn-amber px-2.5 py-1.5 text-xs font-bold shrink-0">
+            🔔 Нагадати
+          </button>
+        </div>
+
         <!-- Mood Selector -->
         <div class="pixel-box p-3">
           <div class="flex items-center justify-between mb-2">
@@ -444,8 +463,47 @@
         </div>
 
         <!-- Profile & Room Settings -->
-        <div class="pixel-box p-3 space-y-2.5">
+        <div class="pixel-box p-3 space-y-3">
           <h2 class="text-xs font-bold uppercase tracking-wider text-[#72efdd]">⚙️ Налаштування</h2>
+
+          <!-- Font Selector -->
+          <div class="space-y-1.5">
+            <div class="text-[11px] text-[#b5a9cf]">🔤 Піксельний шрифт:</div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button id="fontBtn-tektur" onclick="setFontStyle('tektur')" class="pixel-btn pixel-btn-mint py-1.5 text-xs font-bold">
+                Tektur
+              </button>
+              <button id="fontBtn-tiny5" onclick="setFontStyle('tiny5')" class="pixel-btn pixel-btn-indigo py-1.5 text-xs font-bold">
+                Tiny5
+              </button>
+              <button id="fontBtn-pixelify" onclick="setFontStyle('pixelify')" class="pixel-btn pixel-btn-indigo py-1.5 text-xs font-bold">
+                Pixelify
+              </button>
+            </div>
+          </div>
+
+          <!-- Telegram Bot Push Notifications Config -->
+          <div class="pixel-box-sm p-2.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-[#ffd166]">🔔 Пуш-сповіщення в Telegram</span>
+              <span id="workerStatusBadge" class="text-[10px] text-[#b5a9cf]">⚪ Не налаштовано</span>
+            </div>
+            <p class="text-[11px] text-[#b5a9cf] leading-snug">
+              Встав посилання на свій Cloudflare Worker один раз — і бот слатиме сповіщення обом на телефон.
+            </p>
+            <div class="flex gap-1.5">
+              <input id="workerUrlInput" type="url" placeholder="https://racionalna-notify....workers.dev"
+                class="flex-1 bg-[#161221] border-2 border-[#0e0b16] rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#ffd166]" />
+              <button onclick="saveWorkerUrl()" class="pixel-btn pixel-btn-amber px-2.5 py-1.5 text-xs font-bold shrink-0">
+                ОК
+              </button>
+            </div>
+            <button onclick="testBotNotification()" class="pixel-btn pixel-btn-indigo w-full py-1.5 text-xs font-bold">
+              🧪 Надіслати тестове сповіщення собі
+            </button>
+          </div>
+
+          <!-- Rename -->
           <div class="flex gap-1.5">
             <input id="renameInput" type="text" maxlength="16" placeholder="Змінити своє ім’я..."
               class="flex-1 bg-[#161221] border-2 border-[#0e0b16] rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#72efdd]" />
@@ -453,6 +511,7 @@
               Зберегти
             </button>
           </div>
+
           <div class="grid grid-cols-2 gap-2">
             <button onclick="openRoleModal()" class="pixel-btn pixel-btn-indigo py-2 text-xs font-bold">
               🔄 Змінити роль
@@ -517,6 +576,9 @@
 
     // Strict Firestore path: /artifacts/{appId}/public/data/rooms/couple_main
     const roomDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', 'couple_main');
+
+    // Optional default Cloudflare Worker URL (can also be pasted right in the app Settings)
+    const DEFAULT_NOTIFY_WORKER_URL = '';
 
     // Initialize Telegram WebApp SDK if opened inside Telegram
     const tg = window.Telegram?.WebApp || null;
@@ -655,9 +717,11 @@
         streak: 0,
         freezeShields: 1,
         sparkles: 0,
+        notifyWorkerUrl: DEFAULT_NOTIFY_WORKER_URL,
+        lastStreakNudgeAt: 0,
         players: {
-          p1: { name: 'Хлопець', tgId: null, energy: 5, maxEnergy: 5, actedToday: false, breakUsedToday: false, mood: 'good' },
-          p2: { name: 'Дівчина', tgId: null, energy: 5, maxEnergy: 5, actedToday: false, breakUsedToday: false, mood: 'good' }
+          p1: { name: 'Хлопець', tgId: null, energy: 5, maxEnergy: 5, actedToday: false, breakUsedToday: false, mood: 'good', font: 'tektur' },
+          p2: { name: 'Дівчина', tgId: null, energy: 5, maxEnergy: 5, actedToday: false, breakUsedToday: false, mood: 'good', font: 'tektur' }
         },
         streakIncrementedToday: false,
         ownedItems: [],
@@ -722,6 +786,124 @@
         setSyncStatus('🔴 Помилка бази', 'text-[#ff85b3]');
         showToast('⚠️ Помилка синхронізації', 'Перевір інтернет або налаштування Firestore Rules.');
       }
+    }
+
+    // Send a real Telegram push notification through Cloudflare Worker
+    async function sendBotPush(targetChatId, text) {
+      const workerUrl = (state.notifyWorkerUrl || DEFAULT_NOTIFY_WORKER_URL || '').trim();
+      if (!workerUrl || !targetChatId) return { ok: false, reason: 'missing_config' };
+      try {
+        const res = await fetch(workerUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chatId: targetChatId,
+            text
+          })
+        });
+        const data = await res.json().catch(() => ({ ok: res.ok }));
+        return data;
+      } catch (err) {
+        console.warn('Bot push failed:', err);
+        return { ok: false, reason: 'network' };
+      }
+    }
+
+    function applyFontStyle(fontKey) {
+      const valid = ['tektur', 'tiny5', 'pixelify'].includes(fontKey) ? fontKey : 'tektur';
+      document.body.classList.remove('font-tektur', 'font-tiny5', 'font-pixelify');
+      document.body.classList.add(`font-${valid}`);
+    }
+
+    async function setFontStyle(fontKey) {
+      SFX.click();
+      haptic('light');
+      applyFontStyle(fontKey);
+      if (myRole && state.players[myRole]) {
+        state.players[myRole].font = fontKey;
+        renderUI();
+        await pushStateToCloud();
+      }
+    }
+
+    async function saveWorkerUrl() {
+      const input = document.getElementById('workerUrlInput');
+      const url = input.value.trim().replace(/\/+$/, '');
+      if (url && !url.startsWith('https://')) {
+        SFX.error();
+        showToast('⚠️ Невірне посилання', 'Посилання має починатися з https://');
+        return;
+      }
+      SFX.bonus();
+      haptic('medium');
+      state.notifyWorkerUrl = url;
+      renderUI();
+      await pushStateToCloud();
+      showToast('🔔 Збережено!', url ? 'Сповіщення підключено для обох телефонів.' : 'Посилання на сповіщення очищено.');
+    }
+
+    async function testBotNotification() {
+      const workerUrl = (state.notifyWorkerUrl || DEFAULT_NOTIFY_WORKER_URL || '').trim();
+      if (!workerUrl) {
+        SFX.error();
+        showToast('🔔 Немає посилання', 'Спочатку встав URL свого Cloudflare Worker вище та натисни ОК.');
+        return;
+      }
+      const myTgId = tgUser?.id || (myRole ? state.players[myRole].tgId : null);
+      if (!myTgId) {
+        SFX.error();
+        showToast('📱 Відкрий у Telegram', 'Тест працює тільки коли гра відкрита через бота в Telegram.');
+        return;
+      }
+      SFX.click();
+      showToast('⏳ Надсилаємо...', 'Перевіряємо зв’язок із ботом...');
+      const res = await sendBotPush(myTgId, '✨ <b>Тепла Кімната</b>\nПуш-сповіщення працюють ідеально! Тепер ви не пропустите жодного поцілунку чи вогника 🔥');
+      if (res?.ok) {
+        SFX.buy();
+        haptic('success');
+        showToast('✅ Успішно!', 'Перевір повідомлення від бота в Telegram!');
+      } else {
+        SFX.error();
+        haptic('error');
+        showToast('❌ Не вдалося', 'Перевір URL Worker та чи додано BOT_TOKEN у Cloudflare.');
+      }
+    }
+
+    async function nudgePartnerForStreak() {
+      if (!myRole) return;
+      const partner = state.players[getPartnerId(myRole)];
+      const active = state.players[myRole];
+      if (partner.actedToday) return;
+
+      const twoHours = 2 * 60 * 60 * 1000;
+      if (Date.now() - (state.lastStreakNudgeAt || 0) < twoHours) {
+        SFX.error();
+        showToast('⏳ Вже нагадали', 'Наступне нагадування можна надіслати через 2 години.');
+        return;
+      }
+
+      const workerUrl = (state.notifyWorkerUrl || DEFAULT_NOTIFY_WORKER_URL || '').trim();
+      if (!workerUrl) {
+        SFX.error();
+        showToast('🔔 Підключи пуші', 'Додай посилання Cloudflare Worker у вкладці «Журнал → Налаштування».');
+        return;
+      }
+      if (!partner.tgId) {
+        SFX.error();
+        showToast('📱 Чекаємо партнера', `${partner.name} ще не заходив(ла) у гру зі свого Telegram.`);
+        return;
+      }
+
+      SFX.bonus();
+      haptic('success');
+      state.lastStreakNudgeAt = Date.now();
+      addLog('🔔', `${active.name} надіслав(ла) нагадування про вогник для ${partner.name}`);
+      renderUI();
+      await pushStateToCloud();
+
+      const msg = `🔥 <b>Нагадування про вогник!</b>\n${active.name} чекає тебе в Теплій Кімнаті — зайди на хвилинку, щоб зберегти вашу серію (${state.streak} дн.) ✨`;
+      await sendBotPush(partner.tgId, msg);
+      showToast('🔔 Нагадування надіслано!', `Бот написав ${partner.name} у Telegram 🔥`);
     }
 
     // Automatic Kyiv midnight day rollover
@@ -963,11 +1145,13 @@
           const p2Name = state.players.p2.name;
           const p1Tg = state.players.p1.tgId;
           const p2Tg = state.players.p2.tgId;
+          const savedWorkerUrl = state.notifyWorkerUrl || '';
           state = getDefaultState();
           state.players.p1.name = p1Name;
           state.players.p2.name = p2Name;
           state.players.p1.tgId = p1Tg;
           state.players.p2.tgId = p2Tg;
+          state.notifyWorkerUrl = savedWorkerUrl;
           renderUI();
           await pushStateToCloud();
           showToast('↺ Скинуто', 'Кімнату розпочато з чистого аркуша.');
@@ -1057,6 +1241,10 @@
         setTimeout(() => {
           showToast('🔥 Спільна серія +1!', `Обоє активні сьогодні! Нагорода: +8 ✨${shieldMsg}`);
         }, 1200);
+        const partner = state.players[getPartnerId(pid)];
+        if (partner?.tgId) {
+          sendBotPush(partner.tgId, `🔥 <b>Вогник продовжено!</b>\nВаша спільна серія вже <b>${state.streak} дн.</b> (+8 ✨)${shieldMsg}`);
+        }
       }
     }
 
@@ -1078,6 +1266,10 @@
         toastTitle: `💫 ${p.name} оновив(ла) стан`,
         toastBody: `${m.emoji} ${label}`
       });
+      const partner = state.players[getPartnerId(pid)];
+      if (partner?.tgId) {
+        sendBotPush(partner.tgId, `💫 <b>${escapeHtml(p.name)}</b> оновив(ла) стан: ${m.emoji} ${escapeHtml(label)}`);
+      }
     }
 
     function toggleNoteDrawer() {
@@ -1134,6 +1326,10 @@
         toastTitle: `${config.icon} Тепла Кімната`,
         toastBody: config.partnerToast
       });
+
+      if (partner?.tgId) {
+        sendBotPush(partner.tgId, `${config.icon} <b>Тепла Кімната</b>\n${escapeHtml(config.partnerToast)}`);
+      }
     }
 
     async function takeEnergyBreak() {
@@ -1174,6 +1370,10 @@
         toastTitle: '🪴 Догляд за кімнатою',
         toastBody: `${p.name} полив(ла) Вазон (+5 ✨)`
       });
+      const partner = state.players[getPartnerId(myRole)];
+      if (partner?.tgId) {
+        sendBotPush(partner.tgId, `🪴 <b>${escapeHtml(p.name)}</b> полив(ла) ваш Вазон (+5 ✨)`);
+      }
     }
 
     async function petCat() {
@@ -1193,6 +1393,10 @@
         toastTitle: '🐱 Мур-мур!',
         toastBody: `${p.name} погладив(ла) Котика (+6 ✨)`
       });
+      const partner = state.players[getPartnerId(myRole)];
+      if (partner?.tgId) {
+        sendBotPush(partner.tgId, `🐱 <b>${escapeHtml(p.name)}</b> погладив(ла) вашого Котика (+6 ✨)`);
+      }
     }
 
     async function buyItem(itemId) {
@@ -1220,6 +1424,10 @@
         toastTitle: '🏠 Нова річ у кімнаті!',
         toastBody: `${p.name} купив(ла) ${item.name} ${item.icon}`
       });
+      const partner = state.players[getPartnerId(myRole)];
+      if (partner?.tgId) {
+        sendBotPush(partner.tgId, `🏠 <b>Нова річ у кімнаті!</b>\n${escapeHtml(p.name)} купив(ла) <b>${escapeHtml(item.name)}</b> ${item.icon}`);
+      }
     }
 
     async function submitDailyAnswer() {
@@ -1259,6 +1467,10 @@
         toastTitle,
         toastBody
       });
+      const partner = state.players[getPartnerId(pid)];
+      if (partner?.tgId) {
+        sendBotPush(partner.tgId, `💬 <b>${escapeHtml(toastTitle)}</b>\n${escapeHtml(toastBody)}`);
+      }
     }
 
     function switchTab(tab) {
@@ -1287,6 +1499,40 @@
       const p2 = state.players.p2;
       const active = state.players[role];
       const partner = state.players[getPartnerId(role)];
+
+      // Apply player's selected pixel font
+      const activeFont = active.font || 'tektur';
+      applyFontStyle(activeFont);
+      ['tektur', 'tiny5', 'pixelify'].forEach(f => {
+        const fb = document.getElementById(`fontBtn-${f}`);
+        if (!fb) return;
+        fb.classList.toggle('pixel-btn-mint', f === activeFont);
+        fb.classList.toggle('pixel-btn-indigo', f !== activeFont);
+      });
+
+      // Streak Nudge Banner (shown when partner hasn't acted today)
+      const nudgeBanner = document.getElementById('streakNudgeBanner');
+      const nudgeBtn = document.getElementById('nudgeBtn');
+      const showNudge = Boolean(myRole && !partner.actedToday);
+      nudgeBanner.classList.toggle('hidden', !showNudge);
+      if (showNudge) {
+        document.getElementById('nudgePartnerName').textContent = partner.name;
+        const recentlyNudged = (Date.now() - (state.lastStreakNudgeAt || 0)) < (2 * 60 * 60 * 1000);
+        nudgeBtn.disabled = recentlyNudged;
+        nudgeBtn.textContent = recentlyNudged ? '✓ Нагадано' : '🔔 Нагадати';
+      }
+
+      // Bot Push Settings Status
+      const currentWorkerUrl = (state.notifyWorkerUrl || DEFAULT_NOTIFY_WORKER_URL || '').trim();
+      const workerBadge = document.getElementById('workerStatusBadge');
+      const workerInput = document.getElementById('workerUrlInput');
+      if (workerBadge) {
+        workerBadge.textContent = currentWorkerUrl ? '🟢 Підключено' : '⚪ Не налаштовано';
+        workerBadge.className = `text-[10px] ${currentWorkerUrl ? 'text-[#72efdd] font-bold' : 'text-[#b5a9cf]'}`;
+      }
+      if (workerInput && document.activeElement !== workerInput && !workerInput.value && currentWorkerUrl) {
+        workerInput.value = currentWorkerUrl;
+      }
 
       // Top Bar
       document.getElementById('activePlayerIcon').textContent = role === 'p1' ? '👦' : '👧';
@@ -1985,6 +2231,10 @@
     window.closeConfirmModal = closeConfirmModal;
     window.askResetProgress = askResetProgress;
     window.saveMyName = saveMyName;
+    window.setFontStyle = setFontStyle;
+    window.saveWorkerUrl = saveWorkerUrl;
+    window.testBotNotification = testBotNotification;
+    window.nudgePartnerForStreak = nudgePartnerForStreak;
     window.setMood = setMood;
     window.toggleNoteDrawer = toggleNoteDrawer;
     window.submitNote = submitNote;
