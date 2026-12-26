@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Тепла Кімната — Піксельна гра для двох</title>
+  <title>YK — Піксельна гра для двох</title>
 
   <!-- Telegram Mini App SDK -->
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -274,9 +274,10 @@
     <!-- Preview-Only Test Bar (visible ONLY inside local Preview, hidden on GitHub Pages / Telegram) -->
     <div id="previewCheatBar" class="hidden px-3 py-1.5 bg-[#1f293d] border-b-2 border-[#0e0b16] flex items-center justify-between gap-1.5 text-[11px]">
       <span class="text-[#72efdd] font-bold shrink-0">🧪 Тест:</span>
-      <div class="flex items-center gap-1.5 flex-wrap justify-end">
+      <div class="flex items-center gap-1 flex-wrap justify-end">
         <button onclick="previewAddSparkles(1000)" class="pixel-btn pixel-btn-amber px-2 py-0.5 text-[11px] font-bold">+1000 ✨</button>
         <button id="previewTimeBtn" onclick="previewToggleDayNight()" class="pixel-btn pixel-btn-mint px-2 py-0.5 text-[11px] font-bold">☀️/🌙 Час</button>
+        <button id="previewWeatherBtn" onclick="previewCycleWeather()" class="pixel-btn pixel-btn-indigo px-2 py-0.5 text-[11px] font-bold">🌦️ Авто</button>
         <button onclick="previewNextQuestion()" class="pixel-btn pixel-btn-indigo px-2 py-0.5 text-[11px] font-bold">💬 Наст.</button>
       </div>
     </div>
@@ -330,10 +331,17 @@
       <div class="pixel-box p-1.5 relative overflow-hidden bg-[#151121]">
         <canvas id="roomCanvas" width="200" height="122" class="rounded-[4px]"></canvas>
 
-        <!-- Day & Time of Day Badge -->
-        <div class="absolute top-2.5 left-2.5 bg-[#1b1628]/85 border border-[#4e4173] px-2 py-0.5 rounded text-[11px] text-[#fff6e9] pointer-events-none">
-          <span id="timeOfDayIcon">🌙</span> День <strong id="dayBadge" class="text-[#ffd166]">1</strong>
+        <!-- Day, Time of Day & Live Weather Badge -->
+        <div class="absolute top-2.5 left-2.5 bg-[#1b1628]/85 border border-[#4e4173] px-2 py-0.5 rounded text-[11px] text-[#fff6e9] pointer-events-none flex items-center gap-1">
+          <span id="timeOfDayIcon">🌙</span>
+          <span>День <strong id="dayBadge" class="text-[#ffd166]">1</strong></span>
+          <span id="weatherBadge" class="hidden pl-1.5 ml-0.5 border-l border-[#4e4173] text-[#72efdd] font-semibold"></span>
         </div>
+
+        <!-- Compact Days Together Pill (top-right when no micro-note is active) -->
+        <button id="togetherCanvasBadge" onclick="switchTab('log')" class="hidden absolute top-2.5 right-2.5 bg-[#1b1628]/85 border border-[#ff85b3]/70 px-2 py-0.5 rounded text-[11px] text-[#fff6e9] hover:border-[#ff85b3] transition">
+          💕 <strong id="togetherCanvasDays" class="text-[#ff85b3]">0</strong> дн.
+        </button>
 
         <!-- Crisp Mood Badges Positioned Above Characters -->
         <div id="moodBadgeP1" class="absolute pointer-events-none bg-[#1b1628]/90 border border-[#4e4173] rounded px-1.5 py-0.5 text-[10px] font-semibold text-[#fff6e9] shadow transition-all"
@@ -444,6 +452,17 @@
           </div>
         </div>
 
+        <!-- Paid Daily Date Idea (20 ✨, once per day) -->
+        <div class="pixel-box p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-[#ff85b3]">🎟️ Ідея для побачення</h2>
+            <span class="text-[11px] font-bold text-[#ffd166]">20 ✨ • 1 раз/день</span>
+          </div>
+          <div id="dateIdeaArea">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+
       </div>
 
       <!-- ==================== TAB 2: ПИТАННЯ (QUESTION OF THE DAY) ==================== -->
@@ -509,6 +528,29 @@
 
       <!-- ==================== TAB 4: ЖУРНАЛ ТА НАЛАШТУВАННЯ ==================== -->
       <div id="tab-log" class="hidden space-y-3">
+        <!-- Relationship Days Counter Card -->
+        <div class="pixel-box p-3 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-[#ff85b3]">💕 Ми разом</h2>
+            <button id="editRelDateBtn" onclick="toggleEditRelDate()" class="hidden text-[11px] text-[#72efdd] hover:underline font-semibold">
+              ✏️ Змінити дату
+            </button>
+          </div>
+          <div id="relationshipStatsView">
+            <!-- Rendered by JS -->
+          </div>
+          <div id="relationshipDateEditor" class="hidden space-y-2">
+            <label class="text-[11px] text-[#b5a9cf] block">Дата початку ваших стосунків:</label>
+            <div class="flex gap-1.5">
+              <input id="relationshipDateInput" type="date"
+                class="flex-1 bg-[#161221] border-2 border-[#0e0b16] rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#ff85b3]" />
+              <button onclick="saveRelationshipDate()" class="pixel-btn pixel-btn-rose px-3 py-1.5 text-xs font-bold shrink-0">
+                Зберегти
+              </button>
+            </div>
+          </div>
+        </div>
+
         <div class="pixel-box p-3 space-y-2">
           <div class="flex items-center justify-between">
             <h2 class="text-xs font-bold uppercase tracking-wider text-[#ffd166]">📜 Журнал подій</h2>
@@ -522,6 +564,12 @@
         <!-- Profile & Room Settings -->
         <div class="pixel-box p-3 space-y-3">
           <h2 class="text-xs font-bold uppercase tracking-wider text-[#72efdd]">⚙️ Налаштування</h2>
+
+          <!-- Real Weather Status (Fastiv only) -->
+          <div class="pixel-box-sm p-2.5 flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-[#72efdd]">🌦️ Погода за вікном</span>
+            <span id="weatherCityStatus" class="text-[11px] text-[#ffd166] font-semibold">Фастів</span>
+          </div>
 
           <!-- Font Selector -->
           <div class="space-y-1.5">
@@ -655,6 +703,16 @@
     const isTelegramApp = Boolean(tg?.initData);
     const isPreviewMode = !isGitHubProd && !isTelegramApp;
     let previewTimeOverride = null; // null = real Kyiv time, 'day' or 'night' = manual preview toggle
+    let previewWeatherOverride = null; // null = real Open-Meteo weather, or 'clear' | 'cloudy' | 'rain' | 'snow'
+
+    // Live weather cache (Open-Meteo, free & no API key required)
+    let liveWeather = {
+      type: 'clear',
+      temp: null,
+      storm: false,
+      loaded: false,
+      cityKey: ''
+    };
 
     function haptic(style = 'light') {
       try {
@@ -780,6 +838,43 @@
       'Яка маленька ціль або приємна справа є в тебе на цей тиждень?'
     ];
 
+    const DATE_IDEA_COST = 20;
+
+    const DATE_IDEAS = [
+      { icon: '🎬', text: 'Вечір ностальгії: увімкніть улюблений мультик із дитинства з какао й попкорном.' },
+      { icon: '🍕', text: 'Домашня піца-битва: кожен робить свою половинку з улюбленими начинками.' },
+      { icon: '🚶', text: 'Прогулянка без маршруту: 30 хвилин повертайте на кожному перехресті по черзі (ліво/право).' },
+      { icon: '☕', text: 'Дегустація кав’ярень: зайдіть у нову кав’ярню, де ще жодного разу не були, і візьміть два різні десерти навпіл.' },
+      { icon: '🎨', text: 'Портрет за 5 хвилин: намалюйте одне одного на папері, не дивлячись на аркуш, і покажіть одночасно.' },
+      { icon: '🌅', text: 'Зустріти захід сонця з термосом чаю та пледом у гарному місці.' },
+      { icon: '🎲', text: 'Вечір настільних ігор або кооперативної відеогри на двох (переможений готує сніданок!).' },
+      { icon: '📸', text: 'Міні-фотопрогулянка: зробіть 10 смішних і милих фото одне одного на телефон у місті.' },
+      { icon: '🥞', text: 'Сніданок у вечерю: приготуйте разом млинці або сирники ввечері під улюблену музику.' },
+      { icon: '🛍️', text: 'Челендж на 150 грн: кожен за 15 хвилин купує для партнера маленьку приємність (смаколик чи дрібничку).' },
+      { icon: '🎧', text: 'Обмін плейлистами: кожен ставить по 3 улюблені треки, які партнер ще не чув, і розповідає історію про них.' },
+      { icon: '💆', text: 'Домашній SPA-вечір: маски для обличчя, свічки, тепла музика та по 15 хвилин масажу спини.' },
+      { icon: '📚', text: 'Похід у книгарню: оберіть одне одному книгу, яка, на вашу думку, ідеально пасує партнеру.' },
+      { icon: '🍜', text: 'Азійський вечір: замовте або приготуйте рамен/суші та подивіться легке аніме чи дораму.' },
+      { icon: '🧺', text: 'Міні-пікнік: плед, фрукти, сендвічі та улюблений напій — у парку або прямо на підлозі кімнати!' },
+      { icon: '🧁', text: 'Солодка випічка вдвох: спечіть печиво, брауні або мафіни й прикрасьте їх разом.' },
+      { icon: '🌌', text: 'Вечірня прогулянка під ліхтарями без телефонів — тільки розмови, музика в одному навушнику й морозиво.' },
+      { icon: '🧩', text: 'Зберіть разом пазл або конструктор LEGO під теплий подкаст чи серіал на фоні.' },
+      { icon: '🍿', text: 'Кіномарафон «наосліп»: оберіть фільм із рейтингом 7+ випадково за першим постером, який сподобається.' },
+      { icon: '🌮', text: 'Вечір вуличної їжі: візьміть шаурму, бургери чи тако в улюбленому місці й поїжте в машині або парку.' },
+      { icon: '🗺️', text: 'Складіть карту мрій: напишіть 5 місць, куди хочете поїхати разом у найближчі роки.' },
+      { icon: '🎤', text: 'Домашнє караоке: заспівайте дуетом 3 улюблені пісні на кухні, поки готуєте вечерю.' },
+      { icon: '🍦', text: 'Сліпа дегустація: купіть 4–5 незвичних смаколиків або соків і вгадуйте смак із заплющеними очима.' },
+      { icon: '🕯️', text: 'Вечеря при свічках без електрики на 1 годину — тільки свічки, смачна їжа й теплі розмови.' },
+      { icon: '🎳', text: 'Активне побачення: боулінг, більярд, настільний теніс або катання на велосипедах/самокатах.' },
+      { icon: '🏛️', text: 'Культурний день: сходіть на виставку, в музей, планетарій або ботанічний сад.' },
+      { icon: '📝', text: 'Лист у майбутнє: кожен пише короткий лист партнеру, який ви відкриєте рівно через пів року.' },
+      { icon: '🍫', text: 'Домашнє фондю: розтопіть шоколад і вмочайте туди полуницю, банан, зефір та печиво.' },
+      { icon: '🚌', text: 'Міні-подорож на пів дня: сісти на електричку чи авто й з’їздити в сусіднє містечко просто на каву.' },
+      { icon: '🃏', text: 'Вечір глибоких запитань: по черзі ставте одне одному по 5 цікавих запитань із картками або з голови.' }
+    ];
+
+    // =========================================================================
+    // 3. KYIV CALENDAR, TIME & LIVE WEATHER HELPERS
     // =========================================================================
     // 3. KYIV CALENDAR & TIME HELPERS
     // =========================================================================
@@ -827,6 +922,76 @@
       return Math.round((b - a) / 86400000);
     }
 
+    function pluralizeDays(n) {
+      const abs = Math.abs(n);
+      const mod10 = abs % 10;
+      const mod100 = abs % 100;
+      if (mod10 === 1 && mod100 !== 11) return 'день';
+      if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'дні';
+      return 'днів';
+    }
+
+    function formatDateUA(isoDate) {
+      if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return '';
+      const [y, m, d] = isoDate.split('-');
+      return `${d}.${m}.${y}`;
+    }
+
+    function getDaysTogether() {
+      if (!state.relationshipStartDate) return null;
+      return Math.max(0, diffDays(state.relationshipStartDate, getKyivDateKey()));
+    }
+
+    function mapWmoToWeather(code) {
+      const c = Number(code);
+      if (c === 0 || c === 1) return { type: 'clear', storm: false };
+      if (c === 2 || c === 3 || c === 45 || c === 48) return { type: 'cloudy', storm: false };
+      if ((c >= 71 && c <= 77) || c === 85 || c === 86) return { type: 'snow', storm: false };
+      if (c >= 95 && c <= 99) return { type: 'rain', storm: true };
+      return { type: 'rain', storm: false };
+    }
+
+    function getEffectiveWeather() {
+      if (previewWeatherOverride) {
+        const mockTemp = { clear: 21, cloudy: 14, rain: 9, snow: -3 }[previewWeatherOverride];
+        return { type: previewWeatherOverride, temp: mockTemp, storm: false, loaded: true };
+      }
+      return liveWeather;
+    }
+
+    function getWeatherEmoji(type, dayNow) {
+      if (type === 'rain') return '🌧️';
+      if (type === 'snow') return '❄️';
+      if (type === 'cloudy') return '☁️';
+      return dayNow ? '☀️' : '🌙';
+    }
+
+    const FASTIV_COORDS = { name: 'Фастів', lat: 50.0748, lon: 29.9181 };
+
+    async function fetchLiveWeather(force = false) {
+      const key = `${FASTIV_COORDS.lat},${FASTIV_COORDS.lon}`;
+      if (!force && liveWeather.loaded && liveWeather.cityKey === key) return;
+      try {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${FASTIV_COORDS.lat}&longitude=${FASTIV_COORDS.lon}&current=temperature_2m,weather_code&timezone=Europe%2FKyiv`;
+        const res = await fetch(url);
+        if (!res.ok) return;
+        const data = await res.json();
+        const cur = data?.current;
+        if (!cur) return;
+        const mapped = mapWmoToWeather(cur.weather_code);
+        liveWeather = {
+          type: mapped.type,
+          storm: mapped.storm,
+          temp: Math.round(Number(cur.temperature_2m)),
+          loaded: true,
+          cityKey: key
+        };
+        renderUI();
+      } catch (e) {
+        // Silent fallback to clear sky if offline
+      }
+    }
+
     function updateMidnightCountdown() {
       try {
         const parts = new Intl.DateTimeFormat('en-GB', {
@@ -856,6 +1021,7 @@
         freezeShields: 1,
         sparkles: isPreviewMode ? 2500 : 0,
         notifyWorkerUrl: DEFAULT_NOTIFY_WORKER_URL,
+        relationshipStartDate: null,
         players: {
           p1: { name: 'Ярік', tgId: null, energy: 5, maxEnergy: 5, actedToday: false, breakUsedToday: false, mood: 'good' },
           p2: { name: 'Ксюша', tgId: null, energy: 5, maxEnergy: 5, actedToday: false, breakUsedToday: false, mood: 'good' }
@@ -871,6 +1037,12 @@
         plantWateredToday: false,
         catPettedToday: false,
         dogPettedToday: false,
+        dateIdea: {
+          usedToday: false,
+          currentIdea: null,
+          pickedBy: null,
+          history: []
+        },
         dailyQuestion: {
           index: 0,
           answers: { p1: null, p2: null },
@@ -967,6 +1139,12 @@
       state.plantWateredToday = false;
       state.catPettedToday = false;
       state.dogPettedToday = false;
+      state.dateIdea = {
+        usedToday: false,
+        currentIdea: null,
+        pickedBy: null,
+        history: Array.isArray(state.dateIdea?.history) ? state.dateIdea.history : []
+      };
       state.dailyQuestion = {
         index: ((state.dailyQuestion?.index || 0) + delta) % DAILY_QUESTIONS.length,
         answers: { p1: null, p2: null },
@@ -986,6 +1164,7 @@
         document.getElementById('syncStatus').className = 'text-[10px] text-[#72efdd] shrink-0';
         document.getElementById('previewCheatBar').classList.remove('hidden');
         document.getElementById('previewSwitchBtn').classList.remove('hidden');
+        fetchLiveWeather();
         renderUI();
         return;
       }
@@ -1018,6 +1197,12 @@
                 p1: incoming.dailyQuestion?.answers?.p1 ?? null,
                 p2: incoming.dailyQuestion?.answers?.p2 ?? null
               }
+            },
+            relationshipStartDate: incoming.relationshipStartDate || null,
+            dateIdea: {
+              ...def.dateIdea,
+              ...(incoming.dateIdea || {}),
+              history: Array.isArray(incoming.dateIdea?.history) ? incoming.dateIdea.history : []
             },
             ownedItems: Array.isArray(incoming.ownedItems) ? incoming.ownedItems : [],
             ownedWalls: Array.isArray(incoming.ownedWalls) && incoming.ownedWalls.length ? incoming.ownedWalls : ['default'],
@@ -1078,6 +1263,9 @@
         if (checkDayRollover()) {
           await saveStateToCloud();
         }
+
+        // Refresh live weather if city changed or not loaded yet
+        fetchLiveWeather();
 
         // Replay incoming animation from partner in real time
         if (state.lastEvent?.id && state.lastEvent.id !== lastPlayedEventId) {
@@ -1337,10 +1525,12 @@
         'Усі вогники, іскри, покупки та історія будуть очищені для обох гравців!',
         async () => {
           const keepWorker = state.notifyWorkerUrl || '';
+          const keepRelDate = state.relationshipStartDate || null;
           const keepP1 = { name: state.players.p1.name, tgId: state.players.p1.tgId };
           const keepP2 = { name: state.players.p2.name, tgId: state.players.p2.tgId };
           state = getDefaultState();
           state.notifyWorkerUrl = keepWorker;
+          state.relationshipStartDate = keepRelDate;
           state.players.p1.name = keepP1.name;
           state.players.p1.tgId = keepP1.tgId;
           state.players.p2.name = keepP2.name;
@@ -1351,6 +1541,82 @@
         },
         'СКИНУТИ'
       );
+    }
+
+    function toggleEditRelDate() {
+      SFX.click();
+      const editor = document.getElementById('relationshipDateEditor');
+      const isHidden = editor.classList.toggle('hidden');
+      if (!isHidden) {
+        const inp = document.getElementById('relationshipDateInput');
+        inp.max = getKyivDateKey();
+        if (state.relationshipStartDate) inp.value = state.relationshipStartDate;
+      }
+    }
+
+    async function saveRelationshipDate() {
+      const inp = document.getElementById('relationshipDateInput');
+      const val = inp.value.trim();
+      if (!val || !/^\d{4}-\d{2}-\d{2}$/.test(val)) {
+        SFX.error();
+        showToast('⚠️ Обери дату', 'Вкажи дату початку ваших стосунків.');
+        return;
+      }
+      if (diffDays(val, getKyivDateKey()) < 0) {
+        SFX.error();
+        showToast('⚠️ Дата з майбутнього', 'Обери дату до сьогоднішнього дня включно.');
+        return;
+      }
+      SFX.bonus();
+      haptic('success');
+      state.relationshipStartDate = val;
+      document.getElementById('relationshipDateEditor').classList.add('hidden');
+      const days = getDaysTogether();
+      addLog('💕', `${state.players[myRole].name} вказав(ла) дату початку стосунків: ${formatDateUA(val)} (${days} ${pluralizeDays(days)} разом)`);
+      showToast('💕 Збережено!', `Ви разом уже ${days} ${pluralizeDays(days)} (з ${formatDateUA(val)})!`);
+      await saveStateToCloud();
+      renderUI();
+    }
+
+    async function drawDateIdea() {
+      if (cloudWriteBlocked && !isPreviewMode) {
+        SFX.error();
+        showToast('⚠️ Немає зв’язку', 'Онови сторінку, щоб підключитися до бази.');
+        return;
+      }
+      if (!state.dateIdea) state.dateIdea = { usedToday: false, currentIdea: null, pickedBy: null, history: [] };
+      if (state.dateIdea.usedToday) return;
+      if (state.sparkles < DATE_IDEA_COST) {
+        SFX.error();
+        haptic('error');
+        showToast('✨ Замало іскор', `Для ідеї побачення потрібно ${DATE_IDEA_COST} ✨ (не вистачає ще ${DATE_IDEA_COST - state.sparkles} ✨).`);
+        return;
+      }
+
+      const history = Array.isArray(state.dateIdea.history) ? state.dateIdea.history : [];
+      let available = DATE_IDEAS.map((_, idx) => idx).filter(idx => !history.includes(idx));
+      if (available.length === 0) {
+        available = DATE_IDEAS.map((_, idx) => idx);
+        state.dateIdea.history = [];
+      }
+      const chosenIdx = available[Math.floor(Math.random() * available.length)];
+      const chosen = DATE_IDEAS[chosenIdx];
+      const me = state.players[myRole];
+
+      state.sparkles -= DATE_IDEA_COST;
+      state.dateIdea.usedToday = true;
+      state.dateIdea.currentIdea = chosen;
+      state.dateIdea.pickedBy = me.name;
+      state.dateIdea.history = [...(state.dateIdea.history || []), chosenIdx].slice(-15);
+
+      SFX.buy();
+      haptic('success');
+      spawnParticles(100, 62, 'heart', 14);
+      addLog('🎟️', `${me.name} витягнув(ла) ідею для побачення (-${DATE_IDEA_COST} ✨): ${chosen.icon} ${chosen.text}`);
+      showToast('🎟️ Ідея для побачення!', `${chosen.icon} ${chosen.text}`);
+      sendPushToPartner(`🎟️ <b>${escapeHtml(me.name)} витягнув(ла) ідею для побачення!</b>\n${chosen.icon} ${escapeHtml(chosen.text)}`);
+      await saveStateToCloud();
+      renderUI();
     }
 
     // Preview-only helpers
@@ -1366,6 +1632,15 @@
       if (!isPreviewMode) return;
       SFX.click();
       previewTimeOverride = isDaytime() ? 'night' : 'day';
+      renderUI();
+    }
+
+    function previewCycleWeather() {
+      if (!isPreviewMode) return;
+      SFX.click();
+      const order = [null, 'clear', 'cloudy', 'rain', 'snow'];
+      const curIdx = order.indexOf(previewWeatherOverride);
+      previewWeatherOverride = order[(curIdx + 1) % order.length];
       renderUI();
     }
 
@@ -1724,6 +1999,7 @@
       const active = state.players[myRole];
       const partner = state.players[getPartnerId(myRole)];
       const dayNow = isDaytime();
+      const wInfo = getEffectiveWeather();
 
       // Top Bar
       document.getElementById('activePlayerIcon').textContent = myRole === 'p1' ? '👦' : '👧';
@@ -1732,6 +2008,33 @@
       document.getElementById('timeOfDayIcon').textContent = dayNow ? '☀️' : '🌙';
       const pTimeBtn = document.getElementById('previewTimeBtn');
       if (pTimeBtn) pTimeBtn.textContent = dayNow ? '☀️ День → 🌙' : '🌙 Ніч → ☀️';
+
+      const pWeatherBtn = document.getElementById('previewWeatherBtn');
+      if (pWeatherBtn) {
+        const wLabels = { clear: '☀️ Ясно', cloudy: '☁️ Хмарно', rain: '🌧️ Дощ', snow: '❄️ Сніг' };
+        pWeatherBtn.textContent = previewWeatherOverride ? wLabels[previewWeatherOverride] : '🌦️ Авто';
+      }
+
+      // Live Weather Badge on Canvas
+      const weatherBadge = document.getElementById('weatherBadge');
+      if (wInfo.loaded && wInfo.temp !== null) {
+        const sign = wInfo.temp > 0 ? '+' : '';
+        weatherBadge.textContent = `${getWeatherEmoji(wInfo.type, dayNow)} ${sign}${wInfo.temp}°`;
+        weatherBadge.classList.remove('hidden');
+      } else {
+        weatherBadge.classList.add('hidden');
+      }
+
+      // Compact Days Together Pill on Canvas (hidden while micro-note bubble is open)
+      const togetherDays = getDaysTogether();
+      const togetherPill = document.getElementById('togetherCanvasBadge');
+      const noteOpen = !document.getElementById('noteBubble').classList.contains('hidden');
+      if (togetherDays !== null && !noteOpen) {
+        document.getElementById('togetherCanvasDays').textContent = togetherDays;
+        togetherPill.classList.remove('hidden');
+      } else {
+        togetherPill.classList.add('hidden');
+      }
 
       // HUD
       document.getElementById('streakCount').textContent = `${state.streak} дн.`;
@@ -1826,6 +2129,39 @@
           }
         </div>
       `;
+
+      // Paid Daily Date Idea Card
+      const di = state.dateIdea || { usedToday: false, currentIdea: null, pickedBy: null };
+      const canAffordIdea = state.sparkles >= DATE_IDEA_COST;
+      const dateIdeaArea = document.getElementById('dateIdeaArea');
+      if (di.usedToday && di.currentIdea) {
+        dateIdeaArea.innerHTML = `
+          <div class="pixel-box-sm p-2.5 space-y-2 border-[#ff85b3]/60">
+            <div class="flex items-start gap-2.5">
+              <div class="w-9 h-9 rounded bg-[#1b1628] border-2 border-[#0e0b16] flex items-center justify-center text-lg shrink-0">
+                ${di.currentIdea.icon}
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-bold text-[#ffd166]">Сьогоднішня ідея${di.pickedBy ? ` (від ${escapeHtml(di.pickedBy)})` : ''}:</div>
+                <div class="text-xs text-[#fff6e9] leading-snug mt-0.5">${escapeHtml(di.currentIdea.text)}</div>
+              </div>
+            </div>
+            <div class="text-[10px] text-[#72efdd] text-right font-semibold">✓ Нову ідею можна витягнути завтра після 00:00</div>
+          </div>
+        `;
+      } else {
+        dateIdeaArea.innerHTML = `
+          <div class="pixel-box-sm p-2.5 flex items-center justify-between gap-2.5">
+            <div class="text-xs min-w-0">
+              <div class="font-bold text-[#fff6e9]">🎲 Випадкова ідея на сьогодні</div>
+              <div class="text-[11px] text-[#b5a9cf] leading-snug mt-0.5">Натхнення для спільного часу — 1 раз на день для пари.</div>
+            </div>
+            <button onclick="drawDateIdea()" class="pixel-btn ${canAffordIdea ? 'pixel-btn-rose' : 'pixel-btn-indigo'} px-3 py-1.5 text-xs font-bold shrink-0">
+              ${DATE_IDEA_COST} ✨
+            </button>
+          </div>
+        `;
+      }
 
       // Question Tab
       const qIdx = (state.dailyQuestion?.index || 0) % DAILY_QUESTIONS.length;
@@ -1952,9 +2288,8 @@
       `;
 
       document.getElementById('shopDecorList').innerHTML =
-        (!isCustomMode ? `<div class="bg-[#2c2142] border border-[#ffd166]/60 rounded px-2.5 py-1.5 text-[11px] text-[#ffd166]">✨ Зараз увімкнено готовий пресет. Вибір стін або підлоги поверне «Власний стиль».</div>` : '') +
-        renderDecorSection('🧱 Стіни та шпалери (50 ✨)', WALL_STYLES, ownedWalls, state.activeWall || 'default', 'buyOrEquipWall') +
-        renderDecorSection('🪵 Підлога та ламінат (50 ✨)', FLOOR_STYLES, ownedFloors, state.activeFloor || 'default', 'buyOrEquipFloor');
+        renderDecorSection('🧱 Стіни (по 50 ✨)', WALL_STYLES, ownedWalls, state.activeWall || 'default', 'buyOrEquipWall') +
+        renderDecorSection('🪵 Підлога (по 50 ✨)', FLOOR_STYLES, ownedFloors, state.activeFloor || 'default', 'buyOrEquipFloor');
 
       // Shop Tab 3: Full Room Presets
       const ownedPresets = state.ownedPresets || ['custom'];
@@ -1963,33 +2298,74 @@
         const owned = ownedPresets.includes(pr.id);
         const equipped = activePreset === pr.id;
         const canBuy = state.sparkles >= pr.price;
+        const pct = pr.price > 0 ? Math.min(100, Math.round((state.sparkles / pr.price) * 100)) : 100;
         return `
           <div class="pixel-box-sm p-2.5 space-y-2">
             <div class="flex items-center justify-between gap-2.5">
               <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-10 h-10 rounded bg-[#1b1628] border-2 border-[#0e0b16] flex items-center justify-center text-xl shrink-0">
-                  ${pr.icon}
+                <div class="w-10 h-10 rounded border-2 border-[#0e0b16] shrink-0 overflow-hidden flex flex-col relative">
+                  <div class="flex-1" style="background:${pr.swatch[0]}"></div>
+                  <div class="flex-1" style="background:${pr.swatch[1]}"></div>
+                  <div class="flex-1" style="background:${pr.swatch[2]}"></div>
+                  <span class="absolute inset-0 flex items-center justify-center text-base drop-shadow">${pr.icon}</span>
                 </div>
                 <div class="min-w-0">
-                  <div class="text-sm font-bold text-[#fff6e9] leading-tight flex items-center gap-1.5">
-                    <span>${pr.name}</span>
-                    <span class="inline-flex gap-0.5">
-                      ${pr.swatch.map(c => `<span class="inline-block w-2.5 h-2.5 rounded-sm border border-[#0e0b16]" style="background:${c}"></span>`).join('')}
-                    </span>
-                  </div>
+                  <div class="text-sm font-bold text-[#fff6e9] leading-tight">${pr.name}</div>
                   <div class="text-[11px] text-[#b5a9cf] leading-snug mt-0.5">${pr.desc}</div>
                 </div>
               </div>
               ${equipped
                 ? `<span class="text-[11px] font-bold text-[#72efdd] bg-[#1b1628] px-2.5 py-1.5 rounded border border-[#0e0b16] shrink-0">✓ Активно</span>`
                 : owned
-                  ? `<button onclick="buyOrEquipPreset('${pr.id}')" class="pixel-btn pixel-btn-mint px-3 py-1.5 text-xs font-bold shrink-0">Увімкнути</button>`
+                  ? `<button onclick="buyOrEquipPreset('${pr.id}')" class="pixel-btn pixel-btn-mint px-2.5 py-1.5 text-xs font-bold shrink-0">Обрати</button>`
                   : `<button onclick="buyOrEquipPreset('${pr.id}')" class="pixel-btn ${canBuy ? 'pixel-btn-amber' : 'pixel-btn-indigo'} px-3 py-1.5 text-xs font-bold shrink-0">${pr.price} ✨</button>`
               }
             </div>
+            ${!owned && pr.price > 0 ? `
+              <div class="space-y-0.5">
+                <div class="flex justify-between text-[10px] text-[#b5a9cf]">
+                  <span>Прогрес</span>
+                  <span class="${canBuy ? 'text-[#72efdd] font-bold' : ''}">${Math.min(state.sparkles, pr.price)} / ${pr.price} ✨</span>
+                </div>
+                <div class="w-full h-2 bg-[#161221] border border-[#0e0b16] rounded-sm overflow-hidden">
+                  <div class="h-full transition-all duration-300 ${canBuy ? 'bg-[#72efdd]' : 'bg-[#ffd166]'}" style="width: ${pct}%"></div>
+                </div>
+              </div>
+            ` : ''}
           </div>
         `;
       }).join('');
+
+      // Log Tab: Relationship Days Counter Card
+      const relView = document.getElementById('relationshipStatsView');
+      const relEditBtn = document.getElementById('editRelDateBtn');
+      const relEditor = document.getElementById('relationshipDateEditor');
+      if (state.relationshipStartDate && togetherDays !== null) {
+        relEditBtn.classList.remove('hidden');
+        relView.innerHTML = `
+          <div class="pixel-box-sm p-3 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-11 h-11 rounded bg-[#1b1628] border-2 border-[#0e0b16] flex items-center justify-center text-2xl shrink-0">
+                💑
+              </div>
+              <div class="min-w-0">
+                <div class="text-lg font-bold text-[#ffd166] leading-tight">${togetherDays} ${pluralizeDays(togetherDays)}</div>
+                <div class="text-[11px] text-[#b5a9cf] mt-0.5">Початок стосунків: <strong class="text-[#fff6e9]">${formatDateUA(state.relationshipStartDate)}</strong></div>
+              </div>
+            </div>
+          </div>
+        `;
+      } else {
+        relEditBtn.classList.add('hidden');
+        relEditor.classList.remove('hidden');
+        const dateInp = document.getElementById('relationshipDateInput');
+        if (dateInp && !dateInp.max) dateInp.max = getKyivDateKey();
+        relView.innerHTML = `
+          <p class="text-[11px] text-[#b5a9cf] leading-snug">
+            Вкажіть дату, коли ви почали зустрічатися — і кімната рахуватиме ваші дні разом 💕
+          </p>
+        `;
+      }
 
       // Log Tab & Settings
       document.getElementById('activityLogList').innerHTML = (state.logs || []).map(l => `
@@ -2001,6 +2377,13 @@
           <span class="text-[10px] text-[#8679a8] shrink-0 mt-0.5">Д${l.day || 1} ${l.time}</span>
         </div>
       `).join('');
+
+      // Weather City Status in Settings
+      const wCityStatus = document.getElementById('weatherCityStatus');
+      if (wCityStatus) {
+        const tempStr = (wInfo.loaded && wInfo.temp !== null) ? ` • ${getWeatherEmoji(wInfo.type, dayNow)} ${wInfo.temp > 0 ? '+' : ''}${wInfo.temp}°` : '';
+        wCityStatus.textContent = `${FASTIV_COORDS.name}${tempStr}`;
+      }
 
       // Font buttons state
       ['tektur', 'tiny5', 'pixelify'].forEach(f => {
@@ -2033,14 +2416,23 @@
     let frame = 0;
     let particles = [];
     let snowFlakes = [];
+    let rainDrops = [];
     let animState = { type: null, sender: 'p1', timer: 0, duration: 150 };
     let noteTimer = null;
 
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 20; i++) {
       snowFlakes.push({
-        x: 74 + Math.random() * 52,
-        y: 16 + Math.random() * 34,
-        speed: 0.25 + Math.random() * 0.35
+        x: 72 + Math.random() * 56,
+        y: 13 + Math.random() * 34,
+        speed: 0.22 + Math.random() * 0.32
+      });
+    }
+
+    for (let i = 0; i < 26; i++) {
+      rainDrops.push({
+        x: 71 + Math.random() * 58,
+        y: 13 + Math.random() * 34,
+        speed: 1.15 + Math.random() * 0.75
       });
     }
 
@@ -2064,8 +2456,12 @@
         document.getElementById('noteBubbleSender').textContent = state.players[sender].name + ':';
         document.getElementById('noteBubbleText').textContent = noteMsg;
         b.classList.remove('hidden');
+        document.getElementById('togetherCanvasBadge').classList.add('hidden');
         clearTimeout(noteTimer);
-        noteTimer = setTimeout(() => b.classList.add('hidden'), 4200);
+        noteTimer = setTimeout(() => {
+          b.classList.add('hidden');
+          renderUI();
+        }, 4200);
       }
     }
 
@@ -2076,137 +2472,177 @@
 
     function drawWindow(preset, dayNow) {
       const wx = 70, wy = 12, ww = 60, wh = 36;
+      const wInfo = getEffectiveWeather();
+      const wType = wInfo.type || 'clear';
+      const isRain = wType === 'rain';
+      const isSnow = wType === 'snow';
+      const isCloudy = wType === 'cloudy';
+      const hasCarpathians = state.ownedItems.includes('carpathians');
 
       ctx.save();
       ctx.beginPath();
       ctx.rect(wx, wy, ww, wh);
       ctx.clip();
 
-      if (state.ownedItems.includes('carpathians')) {
-        if (dayNow) {
-          // ===== CARPATHIANS: BRIGHT ALPINE DAY (06:00–18:00) =====
+      // 1. Sky backdrop adapted to Day/Night + Real Weather
+      if (dayNow) {
+        if (isRain) {
+          px(wx, wy, ww, 12, '#4a5a70');
+          px(wx, wy + 12, ww, 12, '#62748c');
+          px(wx, wy + 24, ww, 12, '#7d90a8');
+        } else if (isCloudy) {
+          px(wx, wy, ww, 12, '#738ca6');
+          px(wx, wy + 12, ww, 12, '#95aec7');
+          px(wx, wy + 24, ww, 12, '#bed2e3');
+        } else if (isSnow) {
+          px(wx, wy, ww, 12, '#7fa0bf');
+          px(wx, wy + 12, ww, 12, '#a9c5de');
+          px(wx, wy + 24, ww, 12, '#d4e6f5');
+        } else if (hasCarpathians) {
           px(wx, wy, ww, 10, '#4a90d9');
           px(wx, wy + 10, ww, 10, '#78c0eb');
           px(wx, wy + 20, ww, 10, '#b5e3fa');
           px(wx, wy + 30, ww, 6, '#e3f6ff');
-
-          px(wx + 47, wy + 4, 6, 6, '#ffe066');
-          px(wx + 48, wy + 5, 4, 4, '#fff8c9');
-          if (frame % 40 < 20) {
-            px(wx + 45, wy + 6, 1, 2, '#fff3b0');
-            px(wx + 54, wy + 6, 1, 2, '#fff3b0');
-            px(wx + 49, wy + 2, 2, 1, '#fff3b0');
-            px(wx + 49, wy + 11, 2, 1, '#fff3b0');
-          }
-
-          const c1x = wx - 12 + ((frame * 0.08) % (ww + 24));
-          px(c1x + 2, wy + 6, 8, 3, '#ffffff');
-          px(c1x, wy + 8, 12, 3, '#f2f9ff');
-
-          for (let i = 0; i < 18; i++) {
-            px(wx + 2 + i, wy + 34 - i, 36 - i * 2, 1, i > 11 ? '#ffffff' : '#6585ad');
-          }
-          for (let i = 0; i < 15; i++) {
-            px(wx + 24 + i, wy + 34 - i, 30 - i * 2, 1, i > 9 ? '#f5fbff' : '#4d6c94');
-          }
-
-          [[wx + 5, wy + 29], [wx + 14, wy + 30], [wx + 48, wy + 29], [wx + 53, wy + 30]].forEach(([tx, ty]) => {
-            px(tx + 1, ty, 2, 2, '#348c5a');
-            px(tx, ty + 2, 4, 2, '#246e45');
-            px(tx - 1, ty + 4, 6, 2, '#195232');
-          });
-
-          px(wx + 31, wy + 31, 6, 4, '#6b422a');
-          px(wx + 30, wy + 29, 8, 2, '#ffffff');
-          px(wx + 33, wy + 32, 2, 2, '#a3d8f4');
-          const smk = Math.floor(frame / 16) % 3;
-          px(wx + 35, wy + 27 - smk, 1, 1, 'rgba(255,255,255,0.85)');
-          px(wx + 36, wy + 25 - smk, 2, 1, 'rgba(255,255,255,0.65)');
         } else {
-          // ===== CARPATHIANS: COZY STARRY NIGHT (18:00–06:00) =====
+          px(wx, wy, ww, 12, '#57b2eb');
+          px(wx, wy + 12, ww, 12, '#8cd2f7');
+          px(wx, wy + 24, ww, 12, '#c7ecff');
+        }
+
+        // Sun (visible on Clear day)
+        if (wType === 'clear') {
+          px(wx + 46, wy + 4, 6, 6, '#ffe066');
+          px(wx + 47, wy + 5, 4, 4, '#fff8c9');
+          if (frame % 40 < 20) {
+            px(wx + 44, wy + 6, 1, 2, '#fff3b0');
+            px(wx + 53, wy + 6, 1, 2, '#fff3b0');
+            px(wx + 48, wy + 2, 2, 1, '#fff3b0');
+            px(wx + 48, wy + 11, 2, 1, '#fff3b0');
+          }
+        }
+      } else {
+        if (isRain) {
+          px(wx, wy, ww, 18, '#101424');
+          px(wx, wy + 18, ww, 18, '#1d243b');
+        } else if (isCloudy) {
+          px(wx, wy, ww, 18, '#181c33');
+          px(wx, wy + 18, ww, 18, '#282d4d');
+        } else if (isSnow) {
+          px(wx, wy, ww, 18, '#161b38');
+          px(wx, wy + 18, ww, 18, '#2a335c');
+        } else if (hasCarpathians) {
           px(wx, wy, ww, 11, '#141536');
           px(wx, wy + 11, ww, 11, '#312659');
           px(wx, wy + 22, ww, 14, '#663c66');
           px(wx, wy + 30, ww, 6, '#94576c');
+        } else {
+          px(wx, wy, ww, 20, '#141733');
+          px(wx, wy + 20, ww, 16, '#23244d');
+          px(wx, wy + 29, ww, 7, '#2f2d5e');
+        }
 
-          px(wx + 46, wy + 4, 6, 6, '#fff3b0');
-          px(wx + 48, wy + 3, 4, 4, '#141536');
-
-          [[76, 15], [89, 18], [108, 15], [122, 19], [99, 14]].forEach(([sx, sy], i) => {
+        // Crescent moon & stars (hidden during rain)
+        if (!isRain) {
+          px(wx + 45, wy + 4, 6, 6, isCloudy ? '#d9d3a3' : '#fff3b0');
+          px(wx + 47, wy + 3, 4, 4, isCloudy ? '#181c33' : '#141536');
+        }
+        if (wType === 'clear' || isSnow) {
+          [[76, 15], [89, 18], [108, 15], [122, 19], [99, 14], [83, 25]].forEach(([sx, sy], i) => {
             if ((frame + i * 19) % 55 < 40) px(sx, sy, 1, 1, '#fff6d6');
           });
-
-          for (let i = 0; i < 18; i++) {
-            px(wx + 2 + i, wy + 34 - i, 36 - i * 2, 1, i > 11 ? '#e2ecfa' : '#354463');
-          }
-          for (let i = 0; i < 15; i++) {
-            px(wx + 24 + i, wy + 34 - i, 30 - i * 2, 1, i > 9 ? '#f5f9ff' : '#26324a');
-          }
-
-          [[wx + 5, wy + 29], [wx + 14, wy + 30], [wx + 48, wy + 29], [wx + 53, wy + 30]].forEach(([tx, ty]) => {
-            px(tx + 1, ty, 2, 2, '#1d4d3e');
-            px(tx, ty + 2, 4, 2, '#163d31');
-            px(tx - 1, ty + 4, 6, 2, '#102e25');
-          });
-          px(wx + 31, wy + 31, 6, 4, '#3d2822');
-          px(wx + 30, wy + 29, 8, 2, '#e6eef8');
-          px(wx + 33, wy + 32, 2, 2, '#ffd166');
-
-          ctx.fillStyle = '#ffffff';
-          snowFlakes.forEach(s => {
-            s.y += s.speed;
-            s.x += Math.sin((frame + s.y) * 0.05) * 0.12;
-            if (s.y > wy + wh - 2) { s.y = wy + 2; s.x = wx + 2 + Math.random() * (ww - 4); }
-            ctx.fillRect(Math.round(s.x), Math.round(s.y), 1, 1);
-          });
         }
-      } else {
-        if (dayNow) {
-          // ===== DEFAULT WINDOW: SUNNY DAY (06:00–18:00) =====
-          px(wx, wy, ww, 12, '#57b2eb');
-          px(wx, wy + 12, ww, 12, '#8cd2f7');
-          px(wx, wy + 24, ww, 12, '#c7ecff');
+      }
 
-          px(wx + 45, wy + 4, 7, 7, '#ffd95a');
-          px(wx + 46, wy + 5, 5, 5, '#fff5b8');
-
-          const cl1 = wx - 14 + ((frame * 0.09) % (ww + 28));
-          const cl2 = wx - 14 + (((frame * 0.06) + 34) % (ww + 28));
-          px(cl1 + 2, wy + 7, 9, 3, '#ffffff');
-          px(cl1, wy + 9, 13, 3, '#edf7ff');
+      // 2. Clouds (light in clear day, fuller in cloudy/rain/snow)
+      if (isCloudy || isRain || isSnow) {
+        const cTop = dayNow ? (isRain ? '#5b697d' : '#dce6f0') : (isRain ? '#272f45' : '#3a4263');
+        const cBot = dayNow ? (isRain ? '#455266' : '#c0cedb') : (isRain ? '#1c2236' : '#2d3452');
+        const drift1 = wx - 18 + ((frame * 0.08) % (ww + 36));
+        const drift2 = wx - 18 + (((frame * 0.06) + 30) % (ww + 36));
+        px(drift1 + 2, wy + 4, 14, 4, cTop);
+        px(drift1, wy + 7, 18, 4, cBot);
+        px(drift2 + 3, wy + 11, 12, 3, cTop);
+        px(drift2, wy + 13, 17, 4, cBot);
+        if (isRain) {
+          px(wx, wy, ww, 5, '#3b4659');
+          // Subtle thunderstorm flash if stormy WMO code
+          if (wInfo.storm && (frame % 260 === 0 || frame % 260 === 2)) {
+            px(wx, wy, ww, wh, 'rgba(235, 245, 255, 0.45)');
+          }
+        }
+      } else if (dayNow) {
+        const cl1 = wx - 14 + ((frame * 0.09) % (ww + 28));
+        const cl2 = wx - 14 + (((frame * 0.06) + 34) % (ww + 28));
+        px(cl1 + 2, wy + 7, 9, 3, '#ffffff');
+        px(cl1, wy + 9, 13, 3, '#edf7ff');
+        if (!hasCarpathians) {
           px(cl2 + 2, wy + 16, 7, 2, '#ffffff');
           px(cl2, wy + 18, 11, 2, '#edf7ff');
-
           const bx = wx - 6 + ((frame * 0.22) % (ww + 40));
           const wing = Math.floor(frame / 10) % 2;
           px(bx, wy + 13 + wing, 1, 1, '#3b5875');
           px(bx + 1, wy + 14, 1, 1, '#3b5875');
           px(bx + 2, wy + 13 + wing, 1, 1, '#3b5875');
-
-          px(wx + 2, wy + 29, 10, 7, '#7da4ba');
-          px(wx + 15, wy + 31, 12, 5, '#8cb2c7');
-          px(wx + 44, wy + 28, 13, 8, '#739bb3');
-          px(wx + 48, wy + 31, 2, 2, '#d8f1ff');
-          px(wx + 26, wy + 31, 16, 5, '#599e6b');
-          px(wx + 29, wy + 29, 10, 3, '#72ba84');
-        } else {
-          // ===== DEFAULT WINDOW: COZY STARRY NIGHT (18:00–06:00) =====
-          px(wx, wy, ww, 20, '#141733');
-          px(wx, wy + 20, ww, 16, '#23244d');
-          px(wx, wy + 29, ww, 7, '#2f2d5e');
-
-          px(wx + 43, wy + 5, 7, 7, '#fff3b0');
-          px(wx + 45, wy + 4, 5, 5, '#141733');
-
-          px(wx + 2, wy + 29, 10, 7, '#191836');
-          px(wx + 15, wy + 31, 12, 5, '#191836');
-          px(wx + 44, wy + 28, 13, 8, '#191836');
-          px(wx + 48, wy + 31, 2, 2, '#ffd166');
-
-          [[78, 17], [90, 23], [103, 16], [83, 28], [116, 25], [96, 28]].forEach(([sx, sy], i) => {
-            if ((frame + i * 17) % 60 < 45) px(sx, sy, 1, 1, '#fff8d6');
-          });
         }
+      }
+
+      // 3. Landscape: Carpathians OR City/Park Horizon
+      if (hasCarpathians) {
+        const mFar = dayNow ? (isRain ? '#54667d' : '#6585ad') : '#354463';
+        const mNear = dayNow ? (isRain ? '#405066' : '#4d6c94') : '#26324a';
+        const capA = dayNow ? '#ffffff' : '#e2ecfa';
+        const capB = dayNow ? '#f5fbff' : '#f5f9ff';
+        for (let i = 0; i < 18; i++) {
+          px(wx + 2 + i, wy + 34 - i, 36 - i * 2, 1, i > 11 ? capA : mFar);
+        }
+        for (let i = 0; i < 15; i++) {
+          px(wx + 24 + i, wy + 34 - i, 30 - i * 2, 1, i > 9 ? capB : mNear);
+        }
+        [[wx + 5, wy + 29], [wx + 14, wy + 30], [wx + 48, wy + 29], [wx + 53, wy + 30]].forEach(([tx, ty]) => {
+          px(tx + 1, ty, 2, 2, dayNow ? '#348c5a' : '#1d4d3e');
+          px(tx, ty + 2, 4, 2, dayNow ? '#246e45' : '#163d31');
+          px(tx - 1, ty + 4, 6, 2, dayNow ? '#195232' : '#102e25');
+        });
+        px(wx + 31, wy + 31, 6, 4, dayNow ? '#6b422a' : '#3d2822');
+        px(wx + 30, wy + 29, 8, 2, dayNow ? '#ffffff' : '#e6eef8');
+        px(wx + 33, wy + 32, 2, 2, (!dayNow || isRain) ? '#ffd166' : '#a3d8f4');
+        if (dayNow && !isRain) {
+          const smk = Math.floor(frame / 16) % 3;
+          px(wx + 35, wy + 27 - smk, 1, 1, 'rgba(255,255,255,0.85)');
+          px(wx + 36, wy + 25 - smk, 2, 1, 'rgba(255,255,255,0.65)');
+        }
+      } else {
+        const bldgA = dayNow ? (isRain ? '#596b80' : '#7da4ba') : '#191836';
+        const bldgB = dayNow ? (isRain ? '#66788f' : '#8cb2c7') : '#191836';
+        const bldgC = dayNow ? (isRain ? '#506175' : '#739bb3') : '#191836';
+        px(wx + 2, wy + 29, 10, 7, bldgA);
+        px(wx + 15, wy + 31, 12, 5, bldgB);
+        px(wx + 44, wy + 28, 13, 8, bldgC);
+        px(wx + 48, wy + 31, 2, 2, (!dayNow || isRain) ? '#ffd166' : '#d8f1ff');
+        if (dayNow) {
+          px(wx + 26, wy + 31, 16, 5, isSnow ? '#d8e8f5' : '#599e6b');
+          px(wx + 29, wy + 29, 10, 3, isSnow ? '#f0f7fc' : '#72ba84');
+        }
+      }
+
+      // 4. Precipitation overlay (Real Rain / Real Snow / Carpathian Night Snow)
+      if (isRain) {
+        ctx.fillStyle = dayNow ? 'rgba(215, 235, 255, 0.78)' : 'rgba(165, 200, 245, 0.72)';
+        rainDrops.forEach(r => {
+          r.y += r.speed;
+          r.x -= 0.25;
+          if (r.y > wy + wh) { r.y = wy + 1; r.x = wx + 2 + Math.random() * (ww + 6); }
+          if (r.x < wx) r.x += ww;
+          ctx.fillRect(Math.round(r.x), Math.round(r.y), 1, 3);
+        });
+      } else if (isSnow || (hasCarpathians && !dayNow && wType === 'clear')) {
+        ctx.fillStyle = '#ffffff';
+        snowFlakes.forEach(s => {
+          s.y += s.speed;
+          s.x += Math.sin((frame + s.y) * 0.05) * 0.14;
+          if (s.y > wy + wh - 2) { s.y = wy + 2; s.x = wx + 2 + Math.random() * (ww - 4); }
+          ctx.fillRect(Math.round(s.x), Math.round(s.y), 1, 1);
+        });
       }
 
       ctx.restore();
@@ -2398,14 +2834,15 @@
     function drawRoom() {
       const preset = state.activePreset || 'custom';
       const dayNow = isDaytime();
+      const wType = getEffectiveWeather().type || 'clear';
 
       drawWallStyle(state.activeWall || 'default', preset);
       drawFloorStyle(state.activeFloor || 'default', preset);
 
-      // Angled daylight or moonlight beam cast from the window onto the floor
+      // Angled daylight or moonlight beam cast from the window onto the floor (adapts to weather)
       ctx.fillStyle = dayNow
-        ? 'rgba(255, 242, 185, 0.14)'
-        : (state.ownedItems.includes('carpathians') ? 'rgba(255, 200, 160, 0.07)' : 'rgba(170, 195, 255, 0.06)');
+        ? (wType === 'clear' ? 'rgba(255, 242, 185, 0.16)' : 'rgba(190, 210, 235, 0.08)')
+        : (wType === 'rain' ? 'rgba(120, 145, 190, 0.04)' : (state.ownedItems.includes('carpathians') ? 'rgba(255, 200, 160, 0.07)' : 'rgba(170, 195, 255, 0.06)'));
       ctx.beginPath();
       ctx.moveTo(74, 76);
       ctx.lineTo(126, 76);
@@ -2843,7 +3280,11 @@
     window.buyOrEquipPreset = buyOrEquipPreset;
     window.previewAddSparkles = previewAddSparkles;
     window.previewToggleDayNight = previewToggleDayNight;
+    window.previewCycleWeather = previewCycleWeather;
     window.previewNextQuestion = previewNextQuestion;
+    window.saveRelationshipDate = saveRelationshipDate;
+    window.toggleEditRelDate = toggleEditRelDate;
+    window.drawDateIdea = drawDateIdea;
     window.submitDailyAnswer = submitDailyAnswer;
     window.switchTab = switchTab;
 
@@ -2882,6 +3323,8 @@
           renderUI();
         }
       }, 60000);
+      // Refresh real weather every 15 minutes
+      setInterval(() => fetchLiveWeather(true), 900000);
       renderUI();
       animate();
       initCloudSync();
