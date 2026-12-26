@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Тепла Кімната — Піксельна гра для двох</title>
+  <title>YK — Піксельна гра для двох</title>
 
   <!-- Telegram Mini App SDK -->
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -165,6 +165,17 @@
       </div>
     </div>
 
+    <!-- Private Room Lock Overlay (protects against random visitors on public GitHub Pages) -->
+    <div id="privateLockOverlay" class="hidden fixed inset-0 z-50 bg-[#110e19]/95 backdrop-blur-sm flex items-center justify-center p-6 text-center">
+      <div class="pixel-box p-5 max-w-[330px] w-full space-y-3">
+        <div class="text-3xl">🔒</div>
+        <h2 class="text-base font-bold text-[#ffd166]">Приватна кімната</h2>
+        <p class="text-xs text-[#b5a9cf] leading-relaxed">
+          Ця кімната вже прив’язана до двох акаунтів Telegram. Щоб грати, відкрий її через бота <strong>@racionalna_bot</strong> зі свого акаунту.
+        </p>
+      </div>
+    </div>
+
     <!-- Role Selection Modal (shown once per Telegram account or in browser preview) -->
     <div id="roleModal" class="hidden fixed inset-0 z-40 bg-[#110e19]/90 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="pixel-box p-4 w-full max-w-[360px] space-y-3.5">
@@ -196,12 +207,17 @@
       </div>
     </div>
 
-    <!-- Custom Confirm Modal (No browser alert/confirm) -->
+    <!-- Custom Confirm Modal (with optional keyword guard for Reset) -->
     <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-[#110e19]/85 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="pixel-box p-4 w-full max-w-[330px] space-y-3 text-center">
         <div class="text-2xl">⚠️</div>
         <h3 id="confirmTitle" class="text-base font-bold text-[#ffd166]">Підтвердити?</h3>
         <p id="confirmBody" class="text-xs text-[#b5a9cf] leading-relaxed"></p>
+        <div id="confirmGuardWrap" class="hidden space-y-1 text-left">
+          <label class="text-[11px] text-[#ffb3c6] block">Для підтвердження введи слово <strong>СКИНУТИ</strong>:</label>
+          <input id="confirmGuardInput" type="text" placeholder="СКИНУТИ"
+            class="w-full bg-[#161221] border-2 border-[#0e0b16] rounded px-2.5 py-1.5 text-xs text-white text-center uppercase focus:outline-none focus:border-[#ff85b3]" />
+        </div>
         <div class="grid grid-cols-2 gap-2 pt-1">
           <button onclick="closeConfirmModal()" class="pixel-btn pixel-btn-indigo py-2 text-xs font-bold">Скасувати</button>
           <button id="confirmOkBtn" class="pixel-btn pixel-btn-rose py-2 text-xs font-bold">Так, точно</button>
@@ -232,7 +248,7 @@
           <span id="activePlayerIcon">👦</span>
           <span id="activePlayerName" class="text-[#ff85b3] truncate">Гравець</span>
         </div>
-        <span id="syncStatus" class="text-[10px] text-[#72efdd] shrink-0" title="Статус синхронізації">🟢 Онлайн</span>
+        <span id="syncStatus" class="text-[10px] text-[#ffd166] shrink-0" title="Статус синхронізації">🟡 Підключення...</span>
       </div>
 
       <div class="flex items-center gap-1.5 shrink-0">
@@ -247,6 +263,12 @@
           🔊
         </button>
       </div>
+    </div>
+
+    <!-- Connection Warning Banner (shown if Firestore read failed so data is NEVER overwritten) -->
+    <div id="offlineGuardBanner" class="hidden px-3 py-2 bg-[#4a1c30] border-b-2 border-[#0e0b16] text-xs text-[#ffd6e7] flex items-center justify-between gap-2">
+      <span>⚠️ Немає доступу до бази. Збереження заблоковано, щоб не стерти ваш прогрес.</span>
+      <button onclick="location.reload()" class="pixel-btn pixel-btn-amber px-2 py-1 text-[11px] font-bold shrink-0">↻ Оновити</button>
     </div>
 
     <!-- Compact HUD Bar: Streak + Shield | Sparkles | Energy + Dual Checkmarks -->
@@ -574,10 +596,10 @@
     const auth = getAuth(fbApp);
     const db = getFirestore(fbApp);
 
-    // Strict Firestore path: /artifacts/{appId}/public/data/rooms/couple_main
+    // Strict Firestore path + automatic backup document
     const roomDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', 'couple_main');
+    const backupDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', 'couple_main_backup');
 
-    // Optional default Cloudflare Worker URL (can also be pasted right in the app Settings)
     const DEFAULT_NOTIFY_WORKER_URL = '';
 
     // Initialize Telegram WebApp SDK if opened inside Telegram
@@ -708,7 +730,7 @@
     }
 
     // =========================================================================
-    // 4. SHARED STATE & REAL-TIME SYNC
+    // 4. SHARED STATE & REAL-TIME SYNC WITH SAFETY GUARDS
     // =========================================================================
     function getDefaultState() {
       return {
@@ -740,16 +762,43 @@
     }
 
     let state = getDefaultState();
-    let myRole = null;            // Local to this phone ('p1' or 'p2')
-    let soundEnabled = true;      // Local to this phone
+    let myRole = null;               // Local to this phone ('p1' or 'p2')
+    let soundEnabled = true;         // Local to this phone
     let currentTab = 'actions';
     let lastSeenEventId = null;
     let initialLoadDone = false;
-    let isCloudReady = false;
+    let hasLoadedFromServer = false; // CRITICAL GUARD: prevents empty/offline state from EVER overwriting Firestore
+    let lastBackupAt = 0;
     let authUser = null;
 
     function getPartnerId(pid) {
       return pid === 'p1' ? 'p2' : 'p1';
+    }
+
+    function isAuthorizedUser() {
+      if (isSandbox) return true;
+      const p1Id = state.players?.p1?.tgId;
+      const p2Id = state.players?.p2?.tgId;
+      // Once both Telegram accounts are bound, lock the room against outsiders/browser visitors
+      if (p1Id && p2Id) {
+        if (!tgUser?.id) return false;
+        return tgUser.id === p1Id || tgUser.id === p2Id;
+      }
+      return true;
+    }
+
+    function canModifyCloud() {
+      if (!hasLoadedFromServer) {
+        SFX.error();
+        showToast('⏳ Немає зв’язку з базою', 'Зачекай відновлення з’єднання — дані захищені від перезапису.');
+        return false;
+      }
+      if (!isAuthorizedUser()) {
+        SFX.error();
+        document.getElementById('privateLockOverlay').classList.remove('hidden');
+        return false;
+      }
+      return true;
     }
 
     function setSyncStatus(text, colorClass = 'text-[#72efdd]') {
@@ -764,7 +813,32 @@
       if (state.logs.length > 40) state.logs.pop();
     }
 
-    async function pushStateToCloud(eventObj = null) {
+    function hasMeaningfulProgress(s) {
+      return Boolean(
+        (s.streak || 0) > 0 ||
+        (s.sparkles || 0) > 0 ||
+        (s.ownedItems && s.ownedItems.length > 0) ||
+        (s.day || 1) > 1
+      );
+    }
+
+    async function maybeSaveCloudBackup(force = false) {
+      if (!hasLoadedFromServer || !hasMeaningfulProgress(state)) return;
+      const now = Date.now();
+      if (!force && (now - lastBackupAt) < 5 * 60 * 1000) return;
+      lastBackupAt = now;
+      try {
+        await setDoc(backupDocRef, { ...state, backedUpAt: now });
+      } catch (e) {
+        console.warn('Cloud backup skipped:', e);
+      }
+    }
+
+    async function pushStateToCloud(eventObj = null, forceBackup = false) {
+      if (!hasLoadedFromServer) return false;
+      if (!isAuthorizedUser()) return false;
+      if (isSandbox && !authUser) return false;
+
       if (eventObj) {
         state.lastEvent = {
           id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -774,17 +848,17 @@
         lastSeenEventId = state.lastEvent.id;
       }
 
-      if (!isCloudReady) return;
-      if (isSandbox && !authUser) return;
-
       setSyncStatus('🟡 Збереження...', 'text-[#ffd166]');
       try {
         await setDoc(roomDocRef, state);
         setSyncStatus('🟢 Онлайн', 'text-[#72efdd]');
+        maybeSaveCloudBackup(forceBackup);
+        return true;
       } catch (err) {
         console.error('Firestore write error:', err);
         setSyncStatus('🔴 Помилка бази', 'text-[#ff85b3]');
-        showToast('⚠️ Помилка синхронізації', 'Перевір інтернет або налаштування Firestore Rules.');
+        showToast('⚠️ Помилка збереження', 'Перевір інтернет або Firestore Rules у Firebase Console.');
+        return false;
       }
     }
 
@@ -816,6 +890,7 @@
     }
 
     async function setFontStyle(fontKey) {
+      if (!canModifyCloud()) return;
       SFX.click();
       haptic('light');
       applyFontStyle(fontKey);
@@ -827,6 +902,7 @@
     }
 
     async function saveWorkerUrl() {
+      if (!canModifyCloud()) return;
       const input = document.getElementById('workerUrlInput');
       const url = input.value.trim().replace(/\/+$/, '');
       if (url && !url.startsWith('https://')) {
@@ -870,7 +946,7 @@
     }
 
     async function nudgePartnerForStreak() {
-      if (!myRole) return;
+      if (!myRole || !canModifyCloud()) return;
       const partner = state.players[getPartnerId(myRole)];
       const active = state.players[myRole];
       if (partner.actedToday) return;
@@ -906,13 +982,16 @@
       showToast('🔔 Нагадування надіслано!', `Бот написав ${partner.name} у Telegram 🔥`);
     }
 
-    // Automatic Kyiv midnight day rollover
+    // Automatic Kyiv midnight day rollover (only runs after server state is confirmed)
     async function checkDayRollover() {
+      if (!hasLoadedFromServer || !isAuthorizedUser()) return false;
       const todayKey = getKyivDateKey();
       const diff = diffDaysBetweenKeys(state.lastDateKey, todayKey);
       if (diff <= 0) return false;
 
-      // Calculate missed full days
+      // Save backup BEFORE rolling over the day
+      await maybeSaveCloudBackup(true);
+
       const missedDays = state.streakIncrementedToday ? (diff - 1) : diff;
       if (missedDays > 0 && state.streak > 0) {
         if (state.freezeShields >= missedDays) {
@@ -941,7 +1020,7 @@
       };
 
       addLog('🌅', `Настав День ${state.day}! Енергія 5/5 та бонуси відновлені.`);
-      await pushStateToCloud();
+      await pushStateToCloud(null, true);
       return true;
     }
 
@@ -949,7 +1028,6 @@
     async function initCloudSync() {
       const loadingSub = document.getElementById('loadingSubtext');
 
-      // Step 1: Authenticate (mandatory in sandbox; optional best-effort on user's test-mode project)
       try {
         if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
           const cred = await signInWithCustomToken(auth, __initial_auth_token);
@@ -966,18 +1044,26 @@
         }
       }
 
-      isCloudReady = true;
-
-      // Step 2: Subscribe to shared room document
+      // Subscribe with metadata checks so an empty offline cache NEVER creates/overwrites the room
       onSnapshot(
         roomDocRef,
+        { includeMetadataChanges: true },
         async (snap) => {
+          // If document appears missing ONLY from local cache, wait for real server confirmation!
+          if (!snap.exists() && snap.metadata.fromCache) {
+            setSyncStatus('🟡 Очікуємо сервер...', 'text-[#ffd166]');
+            return;
+          }
+
+          document.getElementById('offlineGuardBanner').classList.add('hidden');
+
           if (!snap.exists()) {
+            // Confirmed non-existent on server -> initialize room once
             state = getDefaultState();
+            hasLoadedFromServer = true;
             await pushStateToCloud();
           } else {
             const incoming = snap.data();
-            // Deep-merge safely with defaults
             const def = getDefaultState();
             state = {
               ...def,
@@ -995,12 +1081,26 @@
                 }
               }
             };
+            if (!snap.metadata.fromCache) {
+              hasLoadedFromServer = true;
+            }
+          }
+
+          // Check privacy lock against strangers
+          if (!isAuthorizedUser()) {
+            document.getElementById('loadingOverlay').classList.add('hidden');
+            document.getElementById('privateLockOverlay').classList.remove('hidden');
+            return;
+          } else {
+            document.getElementById('privateLockOverlay').classList.add('hidden');
           }
 
           // Check if Kyiv midnight passed
-          await checkDayRollover();
+          if (hasLoadedFromServer) {
+            await checkDayRollover();
+          }
 
-          // React to real-time partner events!
+          // React to real-time partner events
           if (state.lastEvent && state.lastEvent.id !== lastSeenEventId) {
             const isRecent = (Date.now() - (state.lastEvent.createdAt || 0)) < 30000;
             const fromPartner = myRole && state.lastEvent.sender !== myRole;
@@ -1037,7 +1137,6 @@
               if (state.players.p1.tgId === tgUser.id) myRole = 'p1';
               else if (state.players.p2.tgId === tgUser.id) myRole = 'p2';
             } else {
-              // Outside Telegram (browser preview): allow easy role switching
               document.getElementById('previewSwitchBtn').classList.remove('hidden');
             }
 
@@ -1046,24 +1145,31 @@
             }
           }
 
-          setSyncStatus('🟢 Онлайн', 'text-[#72efdd]');
+          setSyncStatus(snap.metadata.fromCache ? '🟡 Кеш...' : '🟢 Онлайн', snap.metadata.fromCache ? 'text-[#ffd166]' : 'text-[#72efdd]');
           renderUI();
         },
         (error) => {
           console.error('Firestore listener error:', error);
+          // CRITICAL: Lock cloud writes so default state can NEVER overwrite the database
+          hasLoadedFromServer = false;
           document.getElementById('loadingOverlay').classList.add('hidden');
+          document.getElementById('offlineGuardBanner').classList.remove('hidden');
           setSyncStatus('🔴 Немає доступу', 'text-[#ff85b3]');
           if (!myRole) myRole = 'p1';
           renderUI();
-          showToast('⚠️ Доступ до бази', 'Перевір Firestore Database (Test mode) у Firebase Console.');
+          showToast('⚠️ Немає доступу до бази', 'Перевір інтернет або Firestore Rules. Запис заблоковано для захисту даних.');
         }
       );
     }
 
     // =========================================================================
-    // 5. ROLE SELECTION & CUSTOM CONFIRM MODAL
+    // 5. ROLE SELECTION & PROTECTED CONFIRM MODAL
     // =========================================================================
     function openRoleModal() {
+      if (!hasLoadedFromServer) {
+        showToast('⏳ Зачекай завантаження', 'Спочатку дочекайся підключення до бази.');
+        return;
+      }
       const modal = document.getElementById('roleModal');
       const nameInput = document.getElementById('roleNameInput');
       if (tgUser?.first_name && !nameInput.value) {
@@ -1085,6 +1191,7 @@
     }
 
     async function selectRole(role) {
+      if (!canModifyCloud()) return;
       SFX.click();
       haptic('medium');
       myRole = role;
@@ -1111,7 +1218,7 @@
     }
 
     async function saveMyName() {
-      if (!myRole) return;
+      if (!myRole || !canModifyCloud()) return;
       const input = document.getElementById('renameInput');
       const val = input.value.trim();
       if (!val) { SFX.error(); return; }
@@ -1124,23 +1231,37 @@
     }
 
     let pendingConfirmAction = null;
-    function openConfirmModal(title, body, onConfirm) {
+    let pendingConfirmKeyword = null;
+
+    function openConfirmModal(title, body, onConfirm, requiredKeyword = null) {
       document.getElementById('confirmTitle').textContent = title;
       document.getElementById('confirmBody').textContent = body;
       pendingConfirmAction = onConfirm;
+      pendingConfirmKeyword = requiredKeyword;
+
+      const guardWrap = document.getElementById('confirmGuardWrap');
+      const guardInput = document.getElementById('confirmGuardInput');
+      guardInput.value = '';
+      guardWrap.classList.toggle('hidden', !requiredKeyword);
+
       document.getElementById('confirmModal').classList.remove('hidden');
+      if (requiredKeyword) guardInput.focus();
     }
 
     function closeConfirmModal() {
       document.getElementById('confirmModal').classList.add('hidden');
       pendingConfirmAction = null;
+      pendingConfirmKeyword = null;
     }
 
     function askResetProgress() {
+      if (!canModifyCloud()) return;
       openConfirmModal(
         'Скинути всю кімнату?',
         'Усі іскри, серія, куплені предмети та журнал будуть обнулені для обох гравців.',
         async () => {
+          // Save emergency backup before resetting
+          await maybeSaveCloudBackup(true);
           const p1Name = state.players.p1.name;
           const p2Name = state.players.p2.name;
           const p1Tg = state.players.p1.tgId;
@@ -1155,7 +1276,8 @@
           renderUI();
           await pushStateToCloud();
           showToast('↺ Скинуто', 'Кімнату розпочато з чистого аркуша.');
-        }
+        },
+        'СКИНУТИ'
       );
     }
 
@@ -1228,10 +1350,12 @@
     // =========================================================================
     function checkAndIncrementStreak(pid) {
       state.players[pid].actedToday = true;
+      let streakJustIncreased = false;
       if (state.players.p1.actedToday && state.players.p2.actedToday && !state.streakIncrementedToday) {
         state.streak += 1;
         state.streakIncrementedToday = true;
         state.sparkles += 8;
+        streakJustIncreased = true;
         let shieldMsg = '';
         if (state.streak % 14 === 0 && state.freezeShields < 3) {
           state.freezeShields += 1;
@@ -1246,10 +1370,11 @@
           sendBotPush(partner.tgId, `🔥 <b>Вогник продовжено!</b>\nВаша спільна серія вже <b>${state.streak} дн.</b> (+8 ✨)${shieldMsg}`);
         }
       }
+      return streakJustIncreased;
     }
 
     async function setMood(moodId) {
-      if (!myRole) return;
+      if (!myRole || !canModifyCloud()) return;
       SFX.click();
       haptic('light');
       const pid = myRole;
@@ -1289,6 +1414,7 @@
     }
 
     async function performAction(type, noteText = '') {
+      if (!canModifyCloud()) return;
       if (!myRole) { openRoleModal(); return; }
       const pid = myRole;
       const p = state.players[pid];
@@ -1316,7 +1442,7 @@
       addLog(config.icon, `${config.log} (+${config.reward} ✨)`);
       showToast(`${config.icon} Відправлено!`, config.selfToast);
       triggerCanvasAnim(type, pid, noteText);
-      checkAndIncrementStreak(pid);
+      const streakBoost = checkAndIncrementStreak(pid);
       renderUI();
 
       await pushStateToCloud({
@@ -1325,7 +1451,7 @@
         text: noteText,
         toastTitle: `${config.icon} Тепла Кімната`,
         toastBody: config.partnerToast
-      });
+      }, streakBoost);
 
       if (partner?.tgId) {
         sendBotPush(partner.tgId, `${config.icon} <b>Тепла Кімната</b>\n${escapeHtml(config.partnerToast)}`);
@@ -1333,7 +1459,7 @@
     }
 
     async function takeEnergyBreak() {
-      if (!myRole) return;
+      if (!myRole || !canModifyCloud()) return;
       const p = state.players[myRole];
       if (p.breakUsedToday) return;
       if (p.energy >= p.maxEnergy) {
@@ -1354,7 +1480,7 @@
     }
 
     async function waterPlant() {
-      if (!myRole || !state.ownedItems.includes('plant') || state.plantWateredToday) return;
+      if (!myRole || !canModifyCloud() || !state.ownedItems.includes('plant') || state.plantWateredToday) return;
       SFX.bonus();
       haptic('medium');
       state.plantWateredToday = true;
@@ -1377,7 +1503,7 @@
     }
 
     async function petCat() {
-      if (!myRole || !state.ownedItems.includes('cat') || state.catPettedToday) return;
+      if (!myRole || !canModifyCloud() || !state.ownedItems.includes('cat') || state.catPettedToday) return;
       SFX.heart();
       haptic('medium');
       state.catPettedToday = true;
@@ -1400,7 +1526,7 @@
     }
 
     async function buyItem(itemId) {
-      if (!myRole) return;
+      if (!myRole || !canModifyCloud()) return;
       const item = SHOP_ITEMS.find(i => i.id === itemId);
       if (!item || state.ownedItems.includes(itemId)) return;
       if (state.sparkles < item.price) {
@@ -1423,7 +1549,7 @@
         sender: myRole,
         toastTitle: '🏠 Нова річ у кімнаті!',
         toastBody: `${p.name} купив(ла) ${item.name} ${item.icon}`
-      });
+      }, true);
       const partner = state.players[getPartnerId(myRole)];
       if (partner?.tgId) {
         sendBotPush(partner.tgId, `🏠 <b>Нова річ у кімнаті!</b>\n${escapeHtml(p.name)} купив(ла) <b>${escapeHtml(item.name)}</b> ${item.icon}`);
@@ -1431,7 +1557,7 @@
     }
 
     async function submitDailyAnswer() {
-      if (!myRole) return;
+      if (!myRole || !canModifyCloud()) return;
       const input = document.getElementById('questionInput');
       const val = input.value.trim();
       if (!val) { SFX.error(); haptic('error'); return; }
@@ -1510,10 +1636,10 @@
         fb.classList.toggle('pixel-btn-indigo', f !== activeFont);
       });
 
-      // Streak Nudge Banner (shown when partner hasn't acted today)
+      // Streak Nudge Banner
       const nudgeBanner = document.getElementById('streakNudgeBanner');
       const nudgeBtn = document.getElementById('nudgeBtn');
-      const showNudge = Boolean(myRole && !partner.actedToday);
+      const showNudge = Boolean(myRole && hasLoadedFromServer && !partner.actedToday);
       nudgeBanner.classList.toggle('hidden', !showNudge);
       if (showNudge) {
         document.getElementById('nudgePartnerName').textContent = partner.name;
@@ -1845,12 +1971,10 @@
     }
 
     function drawRoom() {
-      // 1. Ceiling Wooden Beam
       px(0, 0, 200, 4, '#3d2720');
       px(0, 3, 200, 1, '#54372d');
       px(0, 4, 200, 2, '#261b36');
 
-      // 2. Upper Wall
       px(0, 6, 200, 44, '#3b2c4c');
       for (let x = 0; x < 200; x += 10) px(x, 6, 2, 44, '#443357');
       for (let x = 5; x < 200; x += 20) {
@@ -1858,7 +1982,6 @@
         px(x, 36, 1, 1, '#523e69');
       }
 
-      // 3. Lower Wall Wooden Wainscoting
       px(0, 50, 200, 2, '#6b4736');
       px(0, 52, 200, 1, '#3b241c');
       px(0, 53, 200, 20, '#4c3227');
@@ -1868,7 +1991,6 @@
       }
       px(0, 73, 200, 3, '#38231b');
 
-      // 4. Warm Honey-Oak Plank Floor
       px(0, 76, 200, 46, '#6b4732');
       for (let row = 0; row < 7; row++) {
         const y = 76 + row * 7;
@@ -1878,7 +2000,6 @@
         for (let x = offset; x < 200; x += 36) px(x, y + 1, 1, 6, '#523524');
       }
 
-      // Soft angled light cast from window
       ctx.fillStyle = state.ownedItems.includes('carpathians')
         ? 'rgba(255, 200, 160, 0.07)'
         : 'rgba(170, 195, 255, 0.06)';
@@ -1890,7 +2011,6 @@
       ctx.closePath();
       ctx.fill();
 
-      // 5. Window & Wall Decor
       drawWindow();
 
       px(44, 18, 14, 12, '#6b4736');
@@ -1920,7 +2040,6 @@
       ctx.arc(180, 25, 7, 0, Math.PI * 2);
       ctx.fill();
 
-      // 6. Cozy Center Sofa
       const sx = 72, sy = 57;
       px(sx + 2, sy, 52, 13, '#7b5c8c');
       px(sx + 4, sy + 1, 48, 10, '#9673ab');
@@ -1936,7 +2055,6 @@
       px(sx + 2, sy + 19, 3, 3, '#3d251d');
       px(sx + 51, sy + 19, 3, 3, '#3d251d');
 
-      // 7. Rug / Cozy Blanket
       if (state.ownedItems.includes('rug')) {
         for (let y = 87; y <= 111; y += 3) {
           px(31, y, 3, 1, '#f2cc8f');
@@ -1967,7 +2085,6 @@
         px(54, 95, 92, 11, '#b56e92');
       }
 
-      // 8. Fireplace OR Nightstand + Lamp
       if (state.ownedItems.includes('fireplace')) {
         const fx = 6, fy = 48;
         px(fx + 5, 4, 18, fy - 4, '#593935');
@@ -2014,7 +2131,6 @@
         ctx.fill();
       }
 
-      // 9. Fairy Lights
       if (state.ownedItems.includes('lights')) {
         const colors = ['#ffd166', '#ff85b3', '#72efdd', '#ffe8a3'];
         for (let i = 0; i < 20; i++) {
@@ -2033,7 +2149,6 @@
         }
       }
 
-      // 10. Potted Plant
       if (state.ownedItems.includes('plant')) {
         const pxX = 166, pxY = 66;
         px(pxX - 1, pxY + 15, 16, 2, 'rgba(0,0,0,0.22)');
@@ -2053,7 +2168,6 @@
         }
       }
 
-      // 11. Pixel Cat
       if (state.ownedItems.includes('cat')) {
         const cx = 148, cy = 96;
         const wag = Math.floor(frame / 18) % 2;
@@ -2253,6 +2367,15 @@
     });
 
     document.getElementById('confirmOkBtn').addEventListener('click', async () => {
+      if (pendingConfirmKeyword) {
+        const typed = document.getElementById('confirmGuardInput').value.trim().toUpperCase();
+        if (typed !== pendingConfirmKeyword) {
+          SFX.error();
+          haptic('error');
+          showToast('⚠️ Невірне слово', `Введи «${pendingConfirmKeyword}», щоб підтвердити.`);
+          return;
+        }
+      }
       const fn = pendingConfirmAction;
       closeConfirmModal();
       if (fn) await fn();
@@ -2266,7 +2389,7 @@
       updateMidnightCountdown();
       setInterval(() => {
         updateMidnightCountdown();
-        if (isCloudReady) checkDayRollover();
+        if (hasLoadedFromServer) checkDayRollover();
       }, 60000);
       renderUI();
       animate();
