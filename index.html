@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>YK — Піксельна гра для двох</title>
+  <title>Тепла Кімната — Піксельна гра для двох</title>
 
   <!-- Telegram Mini App SDK -->
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -367,13 +367,13 @@
       <!-- ==================== TAB 1: ДІЇ (ACTIONS & MOOD) ==================== -->
       <div id="tab-actions" class="space-y-3">
 
-        <!-- Streak Reminder Banner (shown when partner hasn't acted today) -->
+        <!-- Partner Reminder / Poke Banner (always available when bot push is connected) -->
         <div id="streakNudgeBanner" class="hidden pixel-box p-2.5 flex items-center justify-between gap-2 bg-[#2e223d]">
           <div class="flex items-center gap-2 min-w-0">
-            <span class="text-lg shrink-0">🔥</span>
+            <span id="nudgeIcon" class="text-lg shrink-0">🔥</span>
             <div class="text-xs leading-snug min-w-0">
-              <div class="font-bold text-[#ffd166] truncate"><span id="nudgePartnerName">Партнер</span> ще не заходив(ла)</div>
-              <div class="text-[11px] text-[#b5a9cf]">Надішли пуш у Telegram про вогник</div>
+              <div id="nudgeTitle" class="font-bold text-[#ffd166] truncate"><span id="nudgePartnerName">Партнер</span> ще не заходив(ла)</div>
+              <div id="nudgeSubtitle" class="text-[11px] text-[#b5a9cf]">Надішли пуш у Telegram про вогник</div>
             </div>
           </div>
           <button id="nudgeBtn" onclick="nudgePartnerForStreak()" class="pixel-btn pixel-btn-amber px-2.5 py-1.5 text-xs font-bold shrink-0">
@@ -594,7 +594,7 @@
               <span id="workerStatusBadge" class="text-[10px] text-[#b5a9cf]">⚪ Не налаштовано</span>
             </div>
             <p class="text-[11px] text-[#b5a9cf] leading-snug">
-              Встав посилання на свій Cloudflare Worker один раз — і бот слатиме сповіщення обом на телефон.
+              Встав посилання на свій Cloudflare Worker — бот надсилатиме лише мікрозаписки, ручні нагадування зайти та вечірнє нагадування о 21:00.
             </p>
             <div class="flex gap-1.5">
               <input id="workerUrlInput" type="url" placeholder="https://racionalna-notify....workers.dev"
@@ -1395,12 +1395,13 @@
       }
     }
 
-    function sendPushToPartner(text) {
-      if (isPreviewMode) return;
+    async function sendPushToPartner(text) {
+      if (isPreviewMode) return { ok: true, preview: true };
       const partner = state.players[getPartnerId(myRole)];
       if (partner?.tgId) {
-        sendBotPush(partner.tgId, text);
+        return await sendBotPush(partner.tgId, text);
       }
+      return { ok: false, reason: 'no_partner_id' };
     }
 
     async function saveWorkerUrl() {
@@ -1452,11 +1453,39 @@
       }
       const me = state.players[myRole];
       const partner = state.players[getPartnerId(myRole)];
+      const workerUrl = (state.notifyWorkerUrl || DEFAULT_NOTIFY_WORKER_URL || '').trim();
+      if (!isPreviewMode && !workerUrl) {
+        SFX.error();
+        showToast('⚠️ Не налаштовано Worker', 'Встав посилання Cloudflare Worker у Журнал → Налаштування.');
+        return;
+      }
+      if (!isPreviewMode && !partner?.tgId) {
+        SFX.error();
+        showToast('⚠️ Партнер не прив’язаний', `${partner.name} має хоча б раз відкрити гру через бота.`);
+        return;
+      }
+
       lastNudgeTime = now;
       SFX.bonus();
       haptic('medium');
-      sendPushToPartner(`🔥 <b>${escapeHtml(me.name)} нагадує про вогник!</b>\nЗайди в Теплу Кімнату до 00:00, щоб продовжити вашу серію (${state.streak} дн.) ❤️`);
-      addLog('🔔', `${me.name} нагадав(ла) ${partner.name} про вогник!`);
+
+      const pushText = !partner.actedToday
+        ? `🔥 <b>${escapeHtml(me.name)} нагадує про вогник!</b>\nЗайди в Теплу Кімнату до 00:00, щоб продовжити вашу серію (${state.streak} дн.) ❤️`
+        : `🏠 <b>${escapeHtml(me.name)} кличе тебе в Теплу Кімнату!</b>\nЗайди глянути, що там нового ✨`;
+
+      const res = await sendPushToPartner(pushText);
+      if (!res?.ok) {
+        lastNudgeTime = 0;
+        SFX.error();
+        haptic('error');
+        showToast('❌ Не вдалося надіслати', 'Перевір URL Worker та BOT_TOKEN у Cloudflare.');
+        return;
+      }
+
+      const logText = !partner.actedToday
+        ? `${me.name} нагадав(ла) ${partner.name} про вогник!`
+        : `${me.name} покликав(ла) ${partner.name} зайти в кімнату!`;
+      addLog('🔔', logText);
       showToast('🔔 Нагадування надіслано!', `Бот написав ${partner.name} у Telegram.`);
       await saveStateToCloud();
       renderUI();
@@ -1614,7 +1643,6 @@
       spawnParticles(100, 62, 'heart', 14);
       addLog('🎟️', `${me.name} витягнув(ла) ідею для побачення (-${DATE_IDEA_COST} ✨): ${chosen.icon} ${chosen.text}`);
       showToast('🎟️ Ідея для побачення!', `${chosen.icon} ${chosen.text}`);
-      sendPushToPartner(`🎟️ <b>${escapeHtml(me.name)} витягнув(ла) ідею для побачення!</b>\n${chosen.icon} ${escapeHtml(chosen.text)}`);
       await saveStateToCloud();
       renderUI();
     }
@@ -1669,7 +1697,6 @@
         setTimeout(() => {
           showToast('🔥 Спільна серія +1!', `Обоє активні сьогодні! Нагорода: +8 ✨`);
         }, 1200);
-        sendPushToPartner(`🔥 <b>Спільна серія зросла!</b>\nОбоє зайшли сьогодні — тепер у вас <b>${state.streak} дн.</b> поспіль (+8 ✨)!`);
       }
     }
 
@@ -1683,7 +1710,6 @@
       const label = getMoodLabel(moodId, pid);
       addLog(m.emoji, `${me.name} оновив(ла) стан: ${label}`);
       showToast('✨ Стан оновлено', `Зараз: ${m.emoji} ${label}`);
-      sendPushToPartner(`${m.emoji} <b>${escapeHtml(me.name)}</b> зараз: ${label}`);
       await saveStateToCloud();
       renderUI();
     }
@@ -1751,7 +1777,10 @@
       addLog(config.icon, `${config.log} (+${config.reward} ✨)`);
       showToast(`${config.icon} Надіслано!`, `${config.log} (+${config.reward} ✨)`);
       triggerCanvasAnim(type, pid, noteText);
-      sendPushToPartner(`${config.icon} <b>${escapeHtml(config.toast)}</b>`);
+      // Push notification to Telegram ONLY for micro-notes
+      if (type === 'note') {
+        sendPushToPartner(`💌 <b>${escapeHtml(p.name)} залишив(ла) тобі мікрозаписку:</b>\n«${escapeHtml(noteText)}»`);
+      }
       checkAndIncrementStreak(pid);
       await saveStateToCloud();
       renderUI();
@@ -1786,7 +1815,6 @@
       spawnParticles(168, 72, 'sparkle', 10);
       addLog('🪴', `${p.name} полив(ла) Вазон (+5 ✨)`);
       showToast('🪴 Вазон полито!', `Рослинка сяє! Отримано +5 ✨`);
-      sendPushToPartner(`🪴 <b>${escapeHtml(p.name)}</b> полив(ла) ваш Вазон (+5 ✨)`);
       await saveStateToCloud();
       renderUI();
     }
@@ -1801,7 +1829,6 @@
       spawnParticles(152, 94, 'heart', 8);
       addLog('🐱', `${p.name} погладив(ла) Котика (+6 ✨)`);
       showToast('🐱 Мур-мур!', `Котик щасливий! Отримано +6 ✨`);
-      sendPushToPartner(`🐱 <b>${escapeHtml(p.name)}</b> погладив(ла) вашого Котика (+6 ✨)`);
       await saveStateToCloud();
       renderUI();
     }
@@ -1816,7 +1843,6 @@
       spawnParticles(30, 92, 'heart', 9);
       addLog('🐶', `${p.name} погладив(ла) Мусю (+6 ✨)`);
       showToast('🐶 Гав-гав!', `Муся радісно виляє хвостиком! Отримано +6 ✨`);
-      sendPushToPartner(`🐶 <b>${escapeHtml(p.name)}</b> погладив(ла) вашу Мусю (+6 ✨)`);
       await saveStateToCloud();
       renderUI();
     }
@@ -1838,7 +1864,6 @@
       spawnParticles(itemId === 'dog' ? 30 : 100, itemId === 'dog' ? 92 : 62, itemId === 'dog' ? 'heart' : 'sparkle', 18);
       addLog(item.icon, `${p.name} купив(ла) для кімнати: ${item.name} (-${item.price} ✨)`);
       showToast('🏠 Оновлення кімнати!', `У вашій кімнаті з’явився предмет: ${item.name} ${item.icon}`);
-      sendPushToPartner(`${item.icon} <b>${escapeHtml(p.name)}</b> купив(ла) для вашої кімнати: <b>${item.name}</b>!`);
       await saveStateToCloud();
       renderUI();
     }
@@ -1873,7 +1898,6 @@
         state.sparkles -= w.price;
         state.ownedWalls.push(wallId);
         addLog('🧱', `${p.name} купив(ла) стіни «${w.name}» (-${w.price} ✨)`);
-        sendPushToPartner(`🧱 <b>${escapeHtml(p.name)}</b> оновив(ла) стіни кімнати: <b>${w.name}</b>!`);
       } else {
         SFX.click();
       }
@@ -1903,7 +1927,6 @@
         state.sparkles -= f.price;
         state.ownedFloors.push(floorId);
         addLog('🪵', `${p.name} купив(ла) підлогу «${f.name}» (-${f.price} ✨)`);
-        sendPushToPartner(`🪵 <b>${escapeHtml(p.name)}</b> оновив(ла) підлогу кімнати: <b>${f.name}</b>!`);
       } else {
         SFX.click();
       }
@@ -1933,7 +1956,6 @@
         state.sparkles -= pr.price;
         state.ownedPresets.push(presetId);
         addLog(pr.icon, `${p.name} купив(ла) пресет кімнати «${pr.name}» (-${pr.price} ✨)`);
-        sendPushToPartner(`${pr.icon} <b>${escapeHtml(p.name)}</b> купив(ла) стиль кімнати: <b>${pr.name}</b>!`);
       } else {
         SFX.click();
       }
@@ -1962,11 +1984,9 @@
         spawnParticles(100, 52, 'heart', 14);
         addLog('💬', 'Обоє відповіли на Питання дня! Нагорода: +12 ✨');
         showToast('🎉 Відповіді відкрито!', 'Обоє відповіли на Питання дня! Отримано +12 ✨');
-        sendPushToPartner(`💬 <b>${escapeHtml(p.name)}</b> відповів(ла) на Питання дня — обидві відповіді вже відкрито! (+12 ✨)`);
       } else {
         haptic('light');
         showToast('💬 Відповідь збережено', 'Побачите відповіді разом, щойно партнер відповість 🔒');
-        sendPushToPartner(`💬 <b>${escapeHtml(p.name)}</b> вже відповів(ла) на Питання дня! Напиши свою відповідь, щоб відкрити 🔒`);
       }
 
       await saveStateToCloud();
@@ -2044,24 +2064,24 @@
       document.getElementById('dayBadge').textContent = state.day;
       document.getElementById('energyText').textContent = `${active.energy}/${active.maxEnergy}`;
       document.getElementById('streakFlame').classList.toggle('flame-active', state.streakIncrementedToday);
-
-      const hudBreakBtn = document.getElementById('hudBreakBtn');
-      hudBreakBtn.classList.toggle('hidden', active.energy >= active.maxEnergy || active.breakUsedToday);
-
-      // Dual Checkmarks
-      document.getElementById('checkNameP1').textContent = p1.name;
-      document.getElementById('checkNameP2').textContent = p2.name;
-      const c1 = document.getElementById('checkP1');
-      const c2 = document.getElementById('checkP2');
-      c1.textContent = p1.actedToday ? '✓' : '';
-      c1.className = `inline-block w-3.5 h-3.5 rounded-sm border border-[#0e0b16] text-center leading-[12px] text-[10px] font-bold ${p1.actedToday ? 'bg-[#72efdd] text-[#111]' : 'bg-[#342b4f]'}`;
-      c2.textContent = p2.actedToday ? '✓' : '';
-      c2.className = `inline-block w-3.5 h-3.5 rounded-sm border border-[#0e0b16] text-center leading-[12px] text-[10px] font-bold ${p2.actedToday ? 'bg-[#ff85b3] text-[#111]' : 'bg-[#342b4f]'}`;
-
-      // Streak Nudge Banner
-      const showNudge = !partner.actedToday && (Boolean(state.notifyWorkerUrl) || isPreviewMode);
+      // Partner Reminder / Poke Banner (always shown when Worker is set or in Preview)
+      const showNudge = Boolean(state.notifyWorkerUrl) || isPreviewMode;
       document.getElementById('streakNudgeBanner').classList.toggle('hidden', !showNudge);
-      document.getElementById('nudgePartnerName').textContent = partner.name;
+      const nudgeIcon = document.getElementById('nudgeIcon');
+      const nudgeTitle = document.getElementById('nudgeTitle');
+      const nudgeSubtitle = document.getElementById('nudgeSubtitle');
+      const nudgeBtn = document.getElementById('nudgeBtn');
+      if (!partner.actedToday) {
+        nudgeIcon.textContent = '🔥';
+        nudgeTitle.textContent = `${partner.name} ще не заходив(ла)`;
+        nudgeSubtitle.textContent = 'Надішли пуш у Telegram про вогник';
+        nudgeBtn.textContent = '🔔 Нагадати';
+      } else {
+        nudgeIcon.textContent = '🔔';
+        nudgeTitle.textContent = `Покликати ${partner.name} у кімнату`;
+        nudgeSubtitle.textContent = 'Надіслати нагадування зайти в гру';
+        nudgeBtn.textContent = '🔔 Покликати';
+      }
 
       // Canvas Mood Badges
       const m1 = MOODS.find(m => m.id === p1.mood) || MOODS[0];
